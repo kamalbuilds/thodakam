@@ -124,8 +124,8 @@ export function CallScreen({ id }: { id: string }) {
                   void send({ text });
                 }}
               >
-                <input className="field min-w-0" aria-label={t.type} placeholder={t.type} value={typed} maxLength={500} disabled={phase !== 'idle' || mic.recording} onChange={(e) => setTyped(e.target.value)} />
-                <button className="btn bg-white text-ink" disabled={phase !== 'idle' || mic.recording || !typed.trim()}>{t.send}</button>
+                <input className="field min-w-0" aria-label={t.type} placeholder={t.type} value={typed} maxLength={500} disabled={phase !== 'idle'} onFocus={mic.cancel} onChange={(e) => setTyped(e.target.value)} />
+                <button className="btn bg-white text-ink" disabled={phase !== 'idle' || !typed.trim()}>{t.send}</button>
               </form>
             </div>
           </>

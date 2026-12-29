@@ -10,6 +10,7 @@ export function useRecorder(onDone: (audio: Blob | null) => void) {
   const [recording, setRecording] = useState(false);
   const [level, setLevel] = useState(0);
   const stopRef = useRef<() => void>(() => {});
+  const dropRef = useRef(false);
   const doneRef = useRef(onDone);
   useEffect(() => {
     doneRef.current = onDone;
@@ -46,14 +47,15 @@ export function useRecorder(onDone: (audio: Blob | null) => void) {
       void ctx.close();
       setRecording(false);
       setLevel(0);
-      doneRef.current(lastLoud ? new Blob(chunks, { type: rec.mimeType }) : null);
+      doneRef.current(lastLoud && !dropRef.current ? new Blob(chunks, { type: rec.mimeType }) : null);
     };
     stopRef.current = () => {
       if (rec.state !== 'inactive') rec.stop();
     };
+    dropRef.current = false;
     rec.start();
     setRecording(true);
   }, []);
 
-  return { recording, level, start, stop: useCallback(() => stopRef.current(), []) };
+  return { recording, level, start, stop: useCallback(() => stopRef.current(), []), cancel: useCallback(() => { dropRef.current = true; stopRef.current(); }, []) };
 }

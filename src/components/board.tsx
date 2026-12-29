@@ -81,6 +81,7 @@ export function Board({ id }: { id: string }) {
   }
 
   async function book(c: Call) {
+    listenTo(null);
     unlockSpeaker();
     setBooking(true);
     setError('');
@@ -127,12 +128,12 @@ export function Board({ id }: { id: string }) {
       <main className="mx-auto max-w-6xl px-5 py-8">
         <div className="flex flex-wrap items-end justify-between gap-x-10 gap-y-5">
           <div>
-            <p className="text-soft">{errand.job}, {errand.when}. Your private limit is {rupees(errand.limit)}.</p>
+            <p className="text-soft">{errand.job[0].toUpperCase() + errand.job.slice(1)}, {errand.when}. Your private limit is {rupees(errand.limit)}.</p>
             <h1 aria-live="polite" className="mt-1 text-[28px] leading-tight font-semibold sm:text-[34px]">
               {booked
                 ? `Booked ${booked.shop} for ${rupees(booked.price!)}, ${booked.time}`
                 : best
-                  ? `Best so far: ${rupees(best.price!)} from ${best.shop}`
+                  ? `${settled ? 'Best price' : 'Best so far'}: ${rupees(best.price!)} from ${best.shop}`
                   : settled
                     ? 'No shop gave a firm price inside your limit'
                     : 'Getting your quotes'}
@@ -142,9 +143,9 @@ export function Board({ id }: { id: string }) {
             <Link href="/" className="btn btn-line">Start another errand</Link>
           ) : ringing.length === calls.length && !practising ? (
             <button className="btn btn-main" onClick={() => void practise(ringing)}>Hear a practice round, AI plays the shops</button>
-          ) : best && !practising ? (
+          ) : best && (settled || !practising) ? (
             <button className="btn btn-yes" disabled={booking} onClick={() => void book(best)}>{booking ? 'Booking' : `Book ${best.shop} at ${rupees(best.price!)}`}</button>
-          ) : settled ? (
+          ) : settled && !best ? (
             <Link href="/" className="btn btn-main">Try again with a new limit</Link>
           ) : null}
         </div>
@@ -162,7 +163,7 @@ export function Board({ id }: { id: string }) {
                 </div>
                 <p className="mb-3 text-sm text-soft">In {lang.name}{c.practice ? '. Practice, AI plays the shop' : ''}</p>
                 <Prices bids={c.bids} final={c.status === 'done' ? c.price : null} />
-                <p className="mt-3 font-semibold">{verdict(c)}</p>
+                <p className={`chip mt-4 ${c.outcome === 'quote' ? 'text-yes' : c.status === 'done' || c.status === 'declined' ? 'text-serial' : ''}`}>{verdict(c)}</p>
                 {c.outcome === 'quote' && <p className="font-hand text-[32px] leading-tight">{rupees(c.price!)}, {c.time}</p>}
 
                 {c.status === 'ringing' && !practising && (
@@ -189,7 +190,7 @@ export function Board({ id }: { id: string }) {
                 {last && (
                   <details className="mt-4 border-t border-rule pt-3" open={c.status === 'live'}>
                     <summary className="cursor-pointer font-semibold">What was said</summary>
-                    <ol className="mt-3 max-h-80 space-y-3 overflow-y-auto pr-1">
+                    <ol className={`mt-3 space-y-3 ${c.status === 'live' ? '' : 'max-h-80 overflow-y-auto pr-1'}`}>
                       {(c.status === 'live' ? c.turns.slice(-2) : c.turns).map((t, k) => (
                         <li key={k}>
                           <p className="text-sm font-semibold text-soft">{t.who === 'shop' ? c.shop : 'Our caller'}</p>

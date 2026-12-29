@@ -1,6 +1,5 @@
 .env
 .env.*
-!.env.example
 node_modules/
 .next/
 .vercel/
@@ -9,4 +8,6 @@ WIN-CONDITIONS-WAIVER.md
 .uicraft-read.json
 .vercel
 .env*
+!.env.example
 design-research/
+*.tsbuildinfo

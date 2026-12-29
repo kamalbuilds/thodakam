@@ -75,7 +75,7 @@ export function ErrandForm() {
             onClick={() => {
               setError('');
               if (mic.recording) mic.stop();
-              else mic.start().catch(() => setError('The microphone is blocked. Allow it in your browser, or type instead.'));
+              else mic.start().catch(() => setError('Allow the microphone in your browser, or type instead.'));
             }}
           >
             <Mic /> {mic.recording ? 'Listening. Tap when done' : 'Speak'}
