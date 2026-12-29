@@ -10,7 +10,7 @@ export const POST = route(async (req, ctx: { params: Promise<{ id: string }> }) 
     if (!errand || !callId || !errand.callIds.includes(callId)) throw new ApiError(404, 'That quote was not found.');
     if (errand.bookedCallId) throw new ApiError(409, 'You already booked a shop for this.');
     const { call } = await loadCall(callId);
-    if (call.status !== 'done' || !call.price || !call.time) throw new ApiError(409, 'That shop has not given a firm quote.');
+    if (call.outcome !== 'quote') throw new ApiError(409, 'That shop has not given a firm quote.');
     errand.bookedCallId = callId;
     await put(`errand:${id}`, errand);
     return { ok: true };

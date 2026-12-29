@@ -11,3 +11,11 @@ export const Phone = ({ size = 22, down = false }: { size?: number; down?: boole
     <path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A15 15 0 0 1 3 6a2 2 0 0 1 2-2" />
   </svg>
 );
+const icon = (d: string) =>
+  function Icon({ size = 22 }: { size?: number }) {
+    return <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden="true" {...P}><path d={d} /></svg>;
+  };
+export const Send = icon('M12 20V4M5 11l7-7 7 7');
+export const Plus = icon('M12 5v14M5 12h14');
+export const Menu = icon('M4 7h16M4 12h16M4 17h16');
+export const Chart = icon('M5 12l4 4L19 6M5 20h14');

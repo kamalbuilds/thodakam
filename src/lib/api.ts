@@ -71,14 +71,15 @@ export function shopView(call: Call, errand: Errand) {
 }
 export type ShopView = ReturnType<typeof shopView>;
 
-export async function audioOrText(req: Request): Promise<{ audio: Blob | null; text: string }> {
+export async function audioOrText(req: Request): Promise<{ audio: Blob | null; text: string; before: string }> {
   if (req.headers.get('content-type')?.includes('multipart/form-data')) {
-    const f = (await req.formData()).get('audio');
+    const form = await req.formData();
+    const f = form.get('audio');
     if (!(f instanceof Blob) || f.size === 0 || f.size > 3_000_000) throw new ApiError(400, 'That recording could not be used.');
-    return { audio: f, text: '' };
+    return { audio: f, text: '', before: String(form.get('before') ?? '').slice(0, 1000) };
   }
-  const body = (await req.json().catch(() => ({}))) as { text?: unknown };
+  const body = (await req.json().catch(() => ({}))) as { text?: unknown; before?: unknown };
   const text = typeof body.text === 'string' ? body.text.trim().slice(0, 500) : '';
   if (!text) throw new ApiError(400, 'Say or type something first.');
-  return { audio: null, text };
+  return { audio: null, text, before: typeof body.before === 'string' ? body.before.slice(0, 1000) : '' };
 }

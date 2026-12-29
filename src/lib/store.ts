@@ -21,11 +21,16 @@ export type Call = {
   price: number | null;
   time: string | null;
   booked: boolean;
+  /** Things the shop said beyond price and time, such as what costs extra. */
+  notes?: string[];
+  /** How sure Prism was that the last reply was a real yes, 0 to 1. */
+  sure?: number;
 };
 
-export type Errand = { id: string; job: string; when: string; limit: number; callIds: string[]; bookedCallId: string | null };
+export type Message = { who: 'you' | 'agent'; text: string };
+export type Errand = { id: string; at?: number; said?: string; job: string; when: string; limit: number; callIds: string[]; bookedCallId: string | null };
 
-const WEEK = 60 * 60 * 24 * 7;
+const MONTH = 60 * 60 * 24 * 30;
 const url = process.env.KV_REST_API_URL ?? process.env.UPSTASH_REDIS_REST_URL;
 const token = process.env.KV_REST_API_TOKEN ?? process.env.UPSTASH_REDIS_REST_TOKEN;
 const redis = url && token ? new Redis({ url, token }) : null;
@@ -36,7 +41,7 @@ const g = globalThis as unknown as { __mem?: Map<string, unknown> };
 const mem = (g.__mem ??= new Map());
 
 export async function put(key: string, value: object): Promise<void> {
-  if (redis) await redis.set(key, value, { ex: WEEK });
+  if (redis) await redis.set(key, value, { ex: MONTH });
   else mem.set(key, structuredClone(value));
 }
 
@@ -71,3 +76,12 @@ export async function underCap(name: string, cap: number): Promise<boolean> {
 }
 
 export const newId = () => crypto.randomUUID().replaceAll('-', '').slice(0, 20);
+
+export type ErrandData = { errand: Errand; calls: Call[]; chat: Message[] };
+
+export async function loadErrand(id: string): Promise<ErrandData | null> {
+  const [errand, chat] = await Promise.all([get<Errand>(`errand:${id}`), get<Message[]>(`chat:${id}`)]);
+  if (!errand) return null;
+  const calls = (await Promise.all(errand.callIds.map((c) => get<Call>(`call:${c}`)))).filter((c) => c !== null);
+  return { errand, calls, chat: chat ?? [] };
+}

@@ -7,13 +7,14 @@ export const POST = route(async (req) => {
   const b = (await req.json().catch(() => ({}))) as Record<string, unknown>;
   const job = typeof b.job === 'string' ? b.job.trim().slice(0, 160) : '';
   const when = typeof b.when === 'string' ? b.when.trim().slice(0, 80) : '';
+  const said = typeof b.said === 'string' ? b.said.trim().slice(0, 1000) : '';
   const limit = Math.round(Number(b.limit));
   const shops = Array.isArray(b.shops) ? (b.shops as Record<string, unknown>[]).slice(0, 3) : [];
   if (!job || !when) throw new ApiError(400, 'Say what you need and when.');
   if (!(limit >= 20 && limit <= 1_000_000)) throw new ApiError(400, 'Set the most you will pay, from ₹20.');
   if (!shops.length || !shops.every((s) => isLang(s.lang))) throw new ApiError(400, 'Pick a language for each shop.');
 
-  const errand: Errand = { id: newId(), job, when, limit, callIds: [], bookedCallId: null };
+  const errand: Errand = { id: newId(), at: Date.now(), said, job, when, limit, callIds: [], bookedCallId: null };
   const calls = shops.map((s, slot): Call => ({
     id: newId(),
     errandId: errand.id,

@@ -18,6 +18,8 @@
 html { background: var(--color-counter); color: var(--color-ink); font-family: var(--font-sans); -webkit-text-size-adjust: 100%; }
 body { min-height: 100dvh; font-size: 16px; line-height: 1.45; }
 :focus-visible { outline: 3px solid var(--color-ink); outline-offset: 2px; }
+.bare:focus-visible { outline: none; }
+.cloth :focus-visible { outline-color: #fff; }
 
 @layer components {
   .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 48px; padding: 8px 20px; border-radius: var(--radius-ui); font-weight: 600; cursor: pointer; text-align: center; }
@@ -51,3 +53,22 @@ body { min-height: 100dvh; font-size: 16px; line-height: 1.45; }
   padding: 1px 10px;
   font-weight: 600;
 }
+
+@layer components {
+  /* Red cloth of a bahi khata, with the white running stitch down its edge. */
+  .cloth { position: relative; background: var(--color-serial); }
+  .cloth::after { content: ''; position: absolute; inset: 10px 9px 10px auto; border-right: 2px dashed rgb(255 255 255 / 0.75); }
+  .side-link { border-radius: var(--radius-ui); padding-inline: 8px; }
+  .side-link:hover { background: rgb(0 0 0 / 0.16); }
+  .side-link[aria-current] { background: rgb(0 0 0 / 0.28); }
+
+  .round-btn { display: grid; place-items: center; width: 48px; height: 48px; flex: none; border-radius: 50%; cursor: pointer; }
+  .round-btn:disabled { opacity: 0.4; cursor: default; }
+  .mine, .theirs { width: fit-content; max-width: min(56ch, 88%); border-radius: 14px; padding: 10px 16px; }
+  .mine { margin-left: auto; background: var(--color-ink); color: #fff; border-bottom-right-radius: 3px; }
+  .theirs { background: #fff; border-bottom-left-radius: 3px; }
+  .dock { position: sticky; bottom: 0; z-index: 10; width: 100%; max-width: 48rem; padding: 12px 0 18px; background: var(--color-counter); }
+  .lift { transition: translate 140ms ease-out; }
+  .lift:hover:not(:disabled) { translate: 0 -3px; }
+}
+@media (prefers-reduced-motion: reduce) { .lift { transition: none; } }

@@ -28,8 +28,8 @@ const kalam = Kalam({ weight: ['400', '700'], subsets: ['latin'], variable: '--f
 const fonts = [aLatin, aDevanagari, aBangla, aTamil, aTelugu, aKannada, aMalayalam, aGujarati, aGurmukhi, aOdia, kalam].map((f) => f.variable).join(' ');
 
 export const metadata: Metadata = {
-  title: 'Molbhaav: it calls the shops and haggles',
-  description: 'Say what you need once, in any Indian language. An AI assistant calls the shops, bargains in their language and brings you firm quotes.',
+  title: 'Thoda Kam: it calls the shops and haggles',
+  description: 'Say what you need once, in any Indian language. An AI assistant calls the shops, bargains in their language and shows you who agreed, for how much and when they can come.',
 };
 export const viewport: Viewport = { themeColor: '#a81e2b' };
 

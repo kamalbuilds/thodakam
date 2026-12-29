@@ -1,50 +1,56 @@
 'use client';
 import Link from 'next/link';
+import { useSearchParams } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { ShopView } from '@/lib/api';
 import { LANGUAGES } from '@/lib/languages';
-import type { Call, Errand } from '@/lib/store';
-import { play, post, read, stopSpeaker, unlockSpeaker } from './client';
+import type { Call, Message } from '@/lib/store';
+import { play, post, stopSpeaker, unlockSpeaker } from './client';
+import { Composer } from './composer';
+import { agreed, over, reason, stamp, unsure, upper, useHistory } from './history';
 import { Phone } from './icons';
 import { COPIES, Prices, rupees } from './slip';
 
-type Data = { errand: Errand; calls: Call[] };
 type Heard = { shopAudio?: string; audio: string | null; view: ShopView };
-
-function verdict(c: Call): string {
-  if (c.status === 'ringing') return 'Waiting for the shop to pick up';
-  if (c.status === 'live') return 'On the call now';
-  if (c.status === 'declined') return 'The shop did not take the call';
-  if (c.outcome === 'over_limit') return `Will not go below ${rupees(c.price!)}`;
-  if (c.outcome === 'not_firm') return 'Never gave a clear yes';
-  if (c.outcome === 'refused') return 'Does not do this job';
-  return 'Firm quote';
-}
+const COUNT = ['No', 'One', 'Two', 'Three'];
 
 export function Board({ id }: { id: string }) {
-  const [data, setData] = useState<Data | null>(null);
+  const { errands, load } = useHistory();
+  const data = errands?.find((e) => e.errand.id === id);
+  const shopId = useSearchParams().get('shop');
   const [error, setError] = useState('');
   const [practising, setPractising] = useState(false);
   const [listening, setListening] = useState<string | null>(null);
   const [copied, setCopied] = useState('');
   const [booking, setBooking] = useState(false);
+  const [asking, setAsking] = useState<string | null>(null);
   const listenRef = useRef<string | null>(null);
+  const asked = useRef(false);
+  const end = useRef<HTMLDivElement>(null);
 
-  const refresh = useCallback(async () => {
-    try {
-      setData(await read<Data>(`/api/errand/${id}`));
-    } catch (e) {
-      setError((e as Error).message);
-    }
-  }, [id]);
-
-  const settled = data !== null && data.calls.every((c) => c.status === 'done' || c.status === 'declined');
+  const refresh = useCallback(() => load(id).catch((e: Error) => setError(e.message)), [id, load]);
+  const settled = data !== undefined && data.calls.every(over);
   useEffect(() => {
     void refresh();
     if (settled) return;
     const t = setInterval(() => document.visibilityState === 'visible' && void refresh(), 2500);
     return () => clearInterval(t);
   }, [refresh, settled]);
+
+  // Leaving the page silences the call; it still runs to its end.
+  useEffect(
+    () => () => {
+      listenRef.current = null;
+      stopSpeaker();
+    },
+    [],
+  );
+
+  const open = data?.calls.find((c) => c.id === shopId);
+  const openTurns = open?.status === 'live' ? open.turns.length : 0;
+  useEffect(() => {
+    if (openTurns || asked.current) end.current?.scrollIntoView({ block: 'end' });
+  }, [openTurns, asking]);
 
   function listenTo(callId: string | null) {
     stopSpeaker();
@@ -99,9 +105,22 @@ export function Board({ id }: { id: string }) {
     setBooking(false);
   }
 
+  async function ask(body: FormData | { text: string }) {
+    asked.current = true;
+    setAsking(body instanceof FormData ? 'Your voice question' : body.text);
+    setError('');
+    try {
+      await post<{ chat: Message[] }>(`/api/errand/${id}/ask`, body);
+      await refresh();
+    } catch (e) {
+      setError((e as Error).message);
+    }
+    setAsking(null);
+  }
+
   if (!data)
     return (
-      <main className="mx-auto max-w-6xl px-5 py-16">
+      <div className="mx-auto max-w-5xl px-5 py-16">
         {error ? (
           <>
             <p role="alert" className="text-xl font-semibold">{error}</p>
@@ -110,102 +129,132 @@ export function Board({ id }: { id: string }) {
         ) : (
           <p role="status" className="text-soft">Opening your slips</p>
         )}
-      </main>
+      </div>
     );
 
-  const { errand, calls } = data;
-  const quotes = calls.filter((c) => c.outcome === 'quote').sort((a, b) => a.price! - b.price!);
+  const { errand, calls, chat } = data;
+  const quotes = calls.filter(agreed).sort((a, b) => a.price! - b.price!);
   const best = quotes[0];
   const booked = calls.find((c) => c.id === errand.bookedCallId);
-  const ringing = calls.filter((c) => c.status === 'ringing');
+  const fresh = calls.every((c) => c.status === 'ringing') && !practising;
   const link = (c: Call) => `${location.origin}/c/${c.id}`;
+  const headline = booked
+    ? `Booked. ${booked.shop} comes ${booked.time} for ${rupees(booked.price!)}.`
+    : settled
+      ? best
+        ? `${COUNT[quotes.length]} of ${calls.length} agreed. Best is ${best.shop}: ${rupees(best.price!)}, ${best.time}.`
+        : `No one agreed within ${rupees(errand.limit)}.`
+      : fresh
+        ? `${COUNT[calls.length]} calls are ready.`
+        : best
+          ? `${best.shop} agreed at ${rupees(best.price!)}. Still talking to the others.`
+          : 'I am on the calls now.';
+
+  const slip = (c: Call, whole: boolean) => {
+    const i = calls.indexOf(c);
+    const mark = stamp(c);
+    return (
+      <article className="slip w-full" style={{ '--copy': COPIES[i % 3] } as React.CSSProperties}>
+        <div className="flex items-start justify-between gap-3">
+          <h2 className="text-xl leading-tight font-semibold">{c.shop}</h2>
+          <p className="font-hand whitespace-nowrap text-serial">No. {i + 1}</p>
+        </div>
+        <p className="mb-3 text-sm text-soft">In {LANGUAGES[c.lang].name}{c.practice ? '. Practice, AI plays the shop' : ''}</p>
+        <Prices bids={c.bids} final={c.status === 'done' ? c.price : null} />
+        <p className={`chip mt-4 ${mark.tone}`}>{mark.text}</p>
+        {agreed(c) ? (
+          <p className="mt-1 font-hand text-[30px] leading-tight">{rupees(c.price!)}, {c.time}</p>
+        ) : over(c) ? (
+          <p className="mt-2 font-semibold">{reason(c)}{c.time ? `. Could come ${c.time}` : ''}</p>
+        ) : null}
+        {!!c.notes?.length && (
+          <div className="mt-3">
+            <p className="text-sm text-soft">Also said</p>
+            <ul className="mt-0.5 list-disc space-y-0.5 pl-5">{c.notes.map((n) => <li key={n}>{n}</li>)}</ul>
+          </div>
+        )}
+        {c.sure !== undefined && (agreed(c) || (c.outcome === 'not_firm' && unsure(c))) && (
+          <p className="mt-3 text-sm text-soft">Sure it was a real yes: {Math.round(c.sure * 100)}%. I need 80%.</p>
+        )}
+        {!whole && c.status === 'live' && <p className="mt-3 line-clamp-3">“{c.turns.at(-1)?.en}”</p>}
+
+        <div className="mt-4 flex flex-wrap gap-2">
+          {agreed(c) && !booked && (settled || !practising) && (
+            <button className="btn btn-yes" disabled={booking} onClick={() => void book(c)}>{booking ? 'Booking' : `Book at ${rupees(c.price!)}`}</button>
+          )}
+          {c.status === 'live' && practising && (
+            <button className="btn btn-line" aria-pressed={listening === c.id} onClick={() => listenTo(listening === c.id ? null : c.id)}>{listening === c.id ? 'Mute' : 'Listen'}</button>
+          )}
+          {!whole && c.turns.length > 0 && <Link className="btn btn-line" href={`/e/${id}?shop=${c.id}`}>Open conversation</Link>}
+          {c.status === 'ringing' && !practising && (
+            <>
+              <a className="btn btn-line" target="_blank" rel="noreferrer" href={`https://wa.me/?text=${encodeURIComponent(`${errand.job}, ${errand.when}. ${link(c)}`)}`}><Phone size={18} /> Send on WhatsApp</a>
+              <button
+                className="btn btn-line"
+                onClick={async () => {
+                  await navigator.clipboard.writeText(link(c));
+                  setCopied(c.id);
+                }}
+              >
+                {copied === c.id ? 'Link copied' : 'Copy call link'}
+              </button>
+            </>
+          )}
+        </div>
+      </article>
+    );
+  };
 
   return (
-    <>
-      <header className="bg-serial text-white">
-        <p className="mx-auto max-w-6xl px-5 py-3 text-xl font-semibold"><Link href="/">Molbhaav</Link></p>
-      </header>
-      <main className="mx-auto max-w-6xl px-5 py-8">
-        <div className="flex flex-wrap items-end justify-between gap-x-10 gap-y-5">
-          <div>
-            <p className="text-soft">{errand.job[0].toUpperCase() + errand.job.slice(1)}, {errand.when}. Your private limit is {rupees(errand.limit)}.</p>
-            <h1 aria-live="polite" className="mt-1 text-[28px] leading-tight font-semibold sm:text-[34px]">
-              {booked
-                ? `Booked ${booked.shop} for ${rupees(booked.price!)}, ${booked.time}`
-                : best
-                  ? `${settled ? 'Best price' : 'Best so far'}: ${rupees(best.price!)} from ${best.shop}`
-                  : settled
-                    ? 'No shop gave a firm price inside your limit'
-                    : 'Getting your quotes'}
-            </h1>
-          </div>
-          {booked ? (
-            <Link href="/" className="btn btn-line">Start another errand</Link>
-          ) : ringing.length === calls.length && !practising ? (
-            <button className="btn btn-main" onClick={() => void practise(ringing)}>Hear a practice round, AI plays the shops</button>
-          ) : best && (settled || !practising) ? (
-            <button className="btn btn-yes" disabled={booking} onClick={() => void book(best)}>{booking ? 'Booking' : `Book ${best.shop} at ${rupees(best.price!)}`}</button>
-          ) : settled && !best ? (
-            <Link href="/" className="btn btn-main">Try again with a new limit</Link>
-          ) : null}
-        </div>
-        {error && <p role="alert" className="mt-4 font-semibold text-serial">{error}</p>}
+    <div className="mx-auto flex min-h-[calc(100dvh-56px)] max-w-6xl flex-col px-5 lg:min-h-dvh lg:px-8">
+      <div className="flex-1 py-8">
+        {open ? (
+          <>
+            <Link href={`/e/${id}`} className="font-semibold underline underline-offset-4">All {calls.length} shops</Link>
+            <h1 className="mt-3 text-[28px] leading-tight font-semibold">{open.shop}, about: {errand.job}</h1>
+            <div className="mt-6 grid items-start gap-8 lg:grid-cols-[minmax(0,1fr)_320px]">
+              <ol className="order-2 space-y-4 lg:order-1" aria-label="Conversation">
+                {!open.turns.length && <li className="text-soft">The conversation shows here once the shop picks up.</li>}
+                {open.turns.map((t, k) => (
+                  <li key={k} className={t.who === 'caller' ? 'mine' : 'theirs'}>
+                    <p className="text-sm opacity-85">{t.who === 'shop' ? open.shop : 'Thoda Kam'}</p>
+                    <p>{t.en}</p>
+                    {open.lang !== 'en' && <p lang={LANGUAGES[open.lang].code} className="mt-1 text-sm opacity-85">{t.text}</p>}
+                  </li>
+                ))}
+              </ol>
+              <div className="order-1 lg:sticky lg:top-8 lg:order-2">{slip(open, true)}</div>
+            </div>
+          </>
+        ) : (
+          <>
+            {errand.said && <p className="mine whitespace-pre-line">{errand.said}</p>}
+            <h1 aria-live="polite" className="mt-7 max-w-[40ch] text-[28px] leading-tight font-semibold text-balance sm:text-[34px]">{headline}</h1>
+            <p className="mt-2 text-soft">{upper(errand.job)}, {errand.when}. Your limit of {rupees(errand.limit)} stays with me.</p>
+            {fresh && (
+              <div className="mt-5 flex flex-wrap items-center gap-x-4 gap-y-2">
+                <button className="btn btn-main" onClick={() => void practise(calls)}>Hear a practice round</button>
+                <p className="text-soft">AI plays the shops. For real quotes, send each shop its call link.</p>
+              </div>
+            )}
+            {settled && !best && <Link href="/" className="btn btn-main mt-5">Try again with a new limit</Link>}
+            <ul className="mt-8 grid items-start gap-6 md:grid-cols-2 xl:grid-cols-3">{calls.map((c) => <li key={c.id}>{slip(c, false)}</li>)}</ul>
+          </>
+        )}
 
-        <ul className="mt-8 grid items-start gap-6 lg:grid-cols-3">
-          {calls.map((c, i) => {
-            const lang = LANGUAGES[c.lang];
-            const last = c.turns.at(-1);
-            return (
-              <li key={c.id} className="slip" style={{ '--copy': COPIES[i % 3] } as React.CSSProperties}>
-                <div className="flex items-start justify-between gap-3">
-                  <h2 className="text-xl leading-tight font-semibold">{c.shop}</h2>
-                  <p className="font-hand whitespace-nowrap text-serial">No. {i + 1}</p>
-                </div>
-                <p className="mb-3 text-sm text-soft">In {lang.name}{c.practice ? '. Practice, AI plays the shop' : ''}</p>
-                <Prices bids={c.bids} final={c.status === 'done' ? c.price : null} />
-                <p className={`chip mt-4 ${c.outcome === 'quote' ? 'text-yes' : c.status === 'done' || c.status === 'declined' ? 'text-serial' : ''}`}>{verdict(c)}</p>
-                {c.outcome === 'quote' && <p className="font-hand text-[32px] leading-tight">{rupees(c.price!)}, {c.time}</p>}
-
-                {c.status === 'ringing' && !practising && (
-                  <div className="mt-4 flex flex-wrap gap-2">
-                    <a className="btn btn-line" target="_blank" rel="noreferrer" href={`https://wa.me/?text=${encodeURIComponent(`${errand.job}, ${errand.when}. ${link(c)}`)}`}><Phone size={18} /> Send call on WhatsApp</a>
-                    <button
-                      className="btn btn-line"
-                      onClick={async () => {
-                        await navigator.clipboard.writeText(link(c));
-                        setCopied(c.id);
-                      }}
-                    >
-                      {copied === c.id ? 'Link copied' : 'Copy call link'}
-                    </button>
-                  </div>
-                )}
-
-                {c.status === 'live' && practising && (
-                  <button className="btn btn-line mt-4" aria-pressed={listening === c.id} onClick={() => listenTo(listening === c.id ? null : c.id)}>
-                    {listening === c.id ? 'Mute this call' : 'Listen to this call'}
-                  </button>
-                )}
-
-                {last && (
-                  <details className="mt-4 border-t border-rule pt-3" open={c.status === 'live'}>
-                    <summary className="cursor-pointer font-semibold">What was said</summary>
-                    <ol className={`mt-3 space-y-3 ${c.status === 'live' ? '' : 'max-h-80 overflow-y-auto pr-1'}`}>
-                      {(c.status === 'live' ? c.turns.slice(-2) : c.turns).map((t, k) => (
-                        <li key={k}>
-                          <p className="text-sm font-semibold text-soft">{t.who === 'shop' ? c.shop : 'Our caller'}</p>
-                          <p>{t.en}</p>
-                          {c.lang !== 'en' && <p lang={lang.code} className="text-sm text-soft">{t.text}</p>}
-                        </li>
-                      ))}
-                    </ol>
-                  </details>
-                )}
-              </li>
-            );
-          })}
-        </ul>
-      </main>
-    </>
+        {(chat.length > 0 || asking) && (
+          <ol className="mt-10 max-w-3xl space-y-4" aria-label="Your questions">
+            {chat.map((m, k) => <li key={k} className={m.who === 'you' ? 'mine' : 'max-w-[60ch] text-lg'}>{m.text}</li>)}
+            {asking && <li className="mine">{asking}</li>}
+            {asking && <li role="status" className="text-soft">Checking the calls</li>}
+          </ol>
+        )}
+        {error && <p role="alert" className="mt-5 font-semibold text-serial">{error}</p>}
+        <div ref={end} className="scroll-mb-28" />
+      </div>
+      {calls.some((c) => c.turns.length > 0) && (
+        <div className="dock"><Composer label="Ask about these calls" hint="Who can come earliest?" busy={asking !== null} onSend={(b) => void ask(b)} onError={setError} /></div>
+      )}
+    </div>
   );
 }

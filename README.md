@@ -1,19 +1,23 @@
-# Molbhaav मोलभाव
+# Thoda Kam थोड़ा कम
 
 **Say it once. It calls the shops and haggles.**
 
-**Live: [molbhaav-calls.vercel.app](https://molbhaav-calls.vercel.app)**
+**Live: [thodakam.vercel.app](https://thodakam.vercel.app)**
 
-Finding someone to fix the AC means calling three shops, explaining it three times and bargaining with each one. So people put it off. Molbhaav makes those calls: you say what you need in any Indian language, an AI assistant talks to three shops in theirs, bargains, and brings back firm quotes. You pick one and it confirms the booking.
+Finding someone to fix the AC means calling three shops, explaining it three times and bargaining with each one. So people put it off. Thoda Kam makes those calls: you say what you need in any Indian language, an AI assistant talks to three shops in theirs, bargains, and brings back firm quotes. You pick one and it confirms the booking.
 
 Built for the Sarvam Year-End Hackathon, track: **Stop Procrastinating**.
 
+*Thoda kam* means "a little less". It is what everyone says to a shopkeeper.
+
 ## Try it
 
-1. Tap **Try the example**, or **Speak** in your own language.
-2. Check the job, the time and the most you will pay.
-3. Tap **Hear a practice round**. AI plays three shopkeepers in Hindi, Kannada and Tamil, and the slips fill in live. Tap **Listen** on any call.
-4. Book the best quote.
+1. Say or type what you have been putting off, or tap one of the three examples. Correct it by chatting: "make it 900 at most".
+2. Tap **Yes, call these shops**, then **Hear a practice round**. AI plays three shopkeepers, each in a different language, and the slips fill in live.
+3. See who agreed, for how much, when they can come and what else they said, such as what costs extra.
+4. Open any shop to read the whole conversation in English and in the shop's own script.
+5. Ask about the calls: "who can come earliest?"
+6. Book a shop. **Results** keeps every call: who agreed, who did not and why, and who is coming when.
 
 To play the shopkeeper yourself, copy a call link, open it on a phone and answer. The screen and the voice are in the shop's language. For a real errand, send each link to a shop on WhatsApp.
 
@@ -26,6 +30,8 @@ To play the shopkeeper yourself, copy a call link, open it on a phone and answer
 | Judge | Is this a real yes, or "शायद, देखते हैं"? A quote needs 80% certainty | Sarvam Prism |
 | Decide | Plain code picks the next offer | |
 | Speak | The move is voiced in everyday speech, in a native voice for each language | Sarvam 105B, Mayura, Bulbul v4 Flash |
+| Note | Extra charges, guarantees and conditions are pulled from the call. A note with a number nobody said is dropped | Sarvam 105B |
+| Answer | Questions about the calls are answered from the transcripts, in the language you ask in | Sarvam 105B |
 | Report | The customer reads every line in English, refusals and doubts intact | Sarvam Translate |
 
 **The price is never up to the model.** [`src/lib/bargain.ts`](src/lib/bargain.ts) chooses every offer and only hands the model the one it may say now. A line that mentions a budget or any other figure is thrown away before it is spoken. The customer's limit stays on the server and is absent from the shop's page.

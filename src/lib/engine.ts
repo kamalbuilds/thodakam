@@ -1,7 +1,7 @@
 import { lineIsSafe, nextMove, numbersIn, type Move, type Position } from './bargain.ts';
 import { LANGUAGES } from './languages.ts';
 import { chat, chatJson, decide, speak, toEnglish, toSpoken, type Message } from './sarvam.ts';
-import type { Call, Errand } from './store.ts';
+import type { Call, Errand, Message as Said } from './store.ts';
 
 /** Prism must be at least this sure before a reply counts as a yes. */
 const FIRM_AT = 0.8;
@@ -61,6 +61,7 @@ async function readShop(call: Call, reply: string): Promise<Position> {
       'The shop hedges, says maybe, we will see, will try, will ask someone, call later, or adds a condition',
     ),
   ]);
+  call.sure = sure;
   const price = Number(j.price);
   // A price counts only if someone in this call said it.
   const heard = new Set(call.turns.flatMap((t) => numbersIn(t.text)));
@@ -110,6 +111,40 @@ function closingLine(m: Extract<Move, { kind: 'close' }>): string {
   return 'It is not confirmed yet. I will tell the customer. Thank you, goodbye.';
 }
 
+/** What else the shop told us. A note with a number nobody said is dropped. */
+async function shopNotes(call: Call): Promise<string[]> {
+  const j = await chatJson(
+    `Phone call between a caller and a shop:\n${call.turns.map((t) => `${t.who === 'shop' ? 'SHOP' : 'CALLER'}: ${t.en}`).join('\n')}\n\nList what the SHOP said that the customer should know, apart from the job's price and the arrival time: extra charges, parts, guarantee, what is included, conditions, why they could not agree. Each note must be a different fact. Leave out the job's price, the arrival time and remarks about our offers. Use only what the shop said. Answer only JSON: {"notes": up to 3 short English phrases of at most 14 words, or an empty list}`,
+  );
+  const heard = new Set(call.turns.filter((t) => t.who === 'shop').flatMap((t) => [...numbersIn(t.en), ...numbersIn(t.text)]));
+  return (Array.isArray(j.notes) ? j.notes : [])
+    .filter((n): n is string => typeof n === 'string' && n.trim() !== '' && numbersIn(n).every((x) => heard.has(x)))
+    .slice(0, 3)
+    .map((n) => n.trim().replace(/\.+$/, '').slice(0, 140));
+}
+
+/** Answers the customer's question from what the shops said, and nothing else. */
+export async function askAbout(errand: Errand, calls: Call[], chatSoFar: Said[], question: string): Promise<string> {
+  const record = calls
+    .map((c) => {
+      const result =
+        c.outcome === 'quote' ? `AGREED at ${c.price} rupees, coming ${c.time}` : c.status === 'done' ? `DID NOT AGREE (${c.outcome}), last price ${c.price ?? 'none'}` : `call is ${c.status}`;
+      return `## ${c.shop} (${LANGUAGES[c.lang].name}): ${result}${errand.bookedCallId === c.id ? ', BOOKED by the customer' : ''}\n${c.turns.map((t) => `${t.who === 'shop' ? 'SHOP' : 'OUR CALLER'}: ${t.en}`).join('\n')}`;
+    })
+    .join('\n\n');
+  return chat(
+    [
+      {
+        role: 'system',
+        content: `You are the assistant that called shops for this customer. Job: ${errand.job}, ${errand.when}. The customer's own limit is ${errand.limit} rupees.\n\nCALL RECORDS:\n${record}\n\nAnswer the customer's question from these records only, in the language they ask in, in one to three short plain sentences with no markdown. Name the shop. If no shop said it, say that no shop mentioned it. You cannot book or call from here; the customer books with the button on the slip.`,
+      },
+      ...chatSoFar.slice(-6).map((m): Message => ({ role: m.who === 'you' ? 'user' : 'assistant', content: m.text })),
+      { role: 'user', content: question },
+    ],
+    { temperature: 0.2, maxTokens: 260 },
+  );
+}
+
 /** One full turn: read the shop's reply, let code choose the move, voice it. */
 export async function hearShop(call: Call, task: Task, reply: string): Promise<Spoken> {
   const [en, pos] = await Promise.all([
@@ -128,7 +163,9 @@ export async function hearShop(call: Call, task: Task, reply: string): Promise<S
 
   if (move.kind === 'close') {
     Object.assign(call, { status: 'done', outcome: move.outcome, price: move.price, time: move.time });
-    return say(call, await fixedLine(closingLine(move), call));
+    const [line, notes] = await Promise.all([fixedLine(closingLine(move), call), shopNotes(call).catch(() => [])]);
+    call.notes = notes;
+    return say(call, line);
   }
   if (move.kind === 'offer') {
     call.step = move.step;
@@ -142,8 +179,8 @@ export async function confirmLine(call: Call): Promise<Spoken> {
 }
 
 const PERSONAS = [
-  (limit: number) => `Ask ${round(limit * 1.25)} rupees first. You accept ${round(limit * 0.9)} or more if they bargain. When you agree, say a clear yes with the price and one exact time.`,
-  (limit: number) => `Your price is ${round(limit * 1.4)} rupees. You never go below ${round(limit * 1.2)}. You are busy but can give an exact time.`,
+  (limit: number) => `Ask ${round(limit * 1.25)} rupees first. You accept ${round(limit * 0.9)} or more if they bargain. When you agree, say a clear yes with the price and one exact time, and in the same sentence mention one useful thing about this job, such as a part that costs extra or a guarantee, without any number.`,
+  (limit: number) => `Your price is ${round(limit * 1.4)} rupees. You never go below ${round(limit * 1.2)}. You are busy but can give an exact time. Say once why your work costs more, without any number.`,
   (limit: number) => `You are too polite to refuse. Never give a definite yes, never fix a time. Say you will see, maybe it will happen, call again tomorrow, roughly ${round(limit * 0.9)} or ${round(limit)}.`,
 ];
 const round = (n: number) => Math.round(n / 10) * 10;
