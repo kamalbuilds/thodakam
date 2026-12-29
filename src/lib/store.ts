@@ -1,0 +1,73 @@
+import { Redis } from '@upstash/redis';
+import type { Lang } from './languages.ts';
+import type { Outcome } from './bargain.ts';
+
+export type Turn = { who: 'caller' | 'shop'; text: string; en: string };
+export type Bid = { by: 'shop' | 'us'; price: number };
+
+export type Call = {
+  id: string;
+  errandId: string;
+  shop: string;
+  lang: Lang;
+  practice: boolean;
+  slot: number;
+  status: 'ringing' | 'live' | 'done' | 'declined';
+  step: number;
+  pins: number;
+  turns: Turn[];
+  bids: Bid[];
+  outcome: Outcome | null;
+  price: number | null;
+  time: string | null;
+  booked: boolean;
+};
+
+export type Errand = { id: string; job: string; when: string; limit: number; callIds: string[]; bookedCallId: string | null };
+
+const WEEK = 60 * 60 * 24 * 7;
+const url = process.env.KV_REST_API_URL ?? process.env.UPSTASH_REDIS_REST_URL;
+const token = process.env.KV_REST_API_TOKEN ?? process.env.UPSTASH_REDIS_REST_TOKEN;
+const redis = url && token ? new Redis({ url, token }) : null;
+if (!redis && process.env.VERCEL) throw new Error('Redis is not connected to this project');
+
+// Local development keeps state in this process.
+const g = globalThis as unknown as { __mem?: Map<string, unknown> };
+const mem = (g.__mem ??= new Map());
+
+export async function put(key: string, value: object): Promise<void> {
+  if (redis) await redis.set(key, value, { ex: WEEK });
+  else mem.set(key, structuredClone(value));
+}
+
+export async function get<T>(key: string): Promise<T | null> {
+  if (redis) return redis.get<T>(key);
+  return (structuredClone(mem.get(key)) as T) ?? null;
+}
+
+export async function lock(key: string): Promise<boolean> {
+  if (redis) return (await redis.set(`lock:${key}`, 1, { nx: true, ex: 60 })) === 'OK';
+  if (mem.has(`lock:${key}`)) return false;
+  mem.set(`lock:${key}`, 1);
+  return true;
+}
+
+export async function unlock(key: string): Promise<void> {
+  if (redis) await redis.del(`lock:${key}`);
+  else mem.delete(`lock:${key}`);
+}
+
+/** Counts a hit and says whether the caller is still under the hourly cap. */
+export async function underCap(name: string, cap: number): Promise<boolean> {
+  const key = `cap:${name}:${Math.floor(Date.now() / 3_600_000)}`;
+  if (!redis) {
+    const n = ((mem.get(key) as number) ?? 0) + 1;
+    mem.set(key, n);
+    return n <= cap;
+  }
+  const n = await redis.incr(key);
+  if (n === 1) await redis.expire(key, 3600);
+  return n <= cap;
+}
+
+export const newId = () => crypto.randomUUID().replaceAll('-', '').slice(0, 20);

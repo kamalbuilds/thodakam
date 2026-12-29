@@ -1,0 +1,45 @@
+@import 'tailwindcss';
+
+@theme {
+  --color-counter: #e4eaf0;
+  --color-ink: #1b2a63;
+  --color-soft: #4a5688;
+  --color-rule: #b9c4d6;
+  --color-serial: #a81e2b;
+  --color-yes: #17693f;
+  --color-copy-1: #ffffff;
+  --color-copy-2: #fbe3e7;
+  --color-copy-3: #fbf0c2;
+  --font-sans: var(--f-latin), var(--f-devanagari), var(--f-bangla), var(--f-tamil), var(--f-telugu), var(--f-kannada), var(--f-malayalam), var(--f-gujarati), var(--f-gurmukhi), var(--f-odia), sans-serif;
+  --font-hand: var(--f-kalam), var(--f-latin), cursive;
+  --radius-ui: 8px;
+}
+
+html { background: var(--color-counter); color: var(--color-ink); font-family: var(--font-sans); -webkit-text-size-adjust: 100%; }
+body { min-height: 100dvh; font-size: 16px; line-height: 1.45; }
+:focus-visible { outline: 3px solid var(--color-ink); outline-offset: 2px; }
+
+@layer components {
+  .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 48px; padding: 8px 20px; border-radius: var(--radius-ui); font-weight: 600; cursor: pointer; text-align: center; }
+  .btn:disabled { opacity: 0.55; cursor: default; }
+  .btn-main { background: var(--color-ink); color: #fff; }
+  .btn-main:hover:not(:disabled) { background: #111c47; }
+  .btn-yes { background: var(--color-yes); color: #fff; }
+  .btn-yes:hover:not(:disabled) { background: #0f4d2d; }
+  .btn-line { border: 1.5px solid var(--color-ink); color: var(--color-ink); }
+  .btn-line:hover:not(:disabled) { background: rgb(27 42 99 / 0.08); }
+  .field { width: 100%; min-height: 48px; padding: 10px 14px; border: 1.5px solid var(--color-rule); border-radius: var(--radius-ui); background: #fff; color: var(--color-ink); }
+  .field:focus { border-color: var(--color-ink); }
+  .field::placeholder { color: var(--color-soft); }
+
+  /* A bill slip: torn along the perforation at the top, ruled like a bill book. */
+  .slip { position: relative; padding: 28px 20px 20px; filter: drop-shadow(0 1px 1px rgb(27 42 99 / 0.25)); }
+  .slip::before { content: ''; position: absolute; inset: 0; z-index: -1; background: var(--copy); -webkit-mask: radial-gradient(circle 4px at 8px 0, #0000 98%, #000) 0 0 / 16px 100%; mask: radial-gradient(circle 4px at 8px 0, #0000 98%, #000) 0 0 / 16px 100%; }
+  .slip { isolation: isolate; }
+
+  .struck { position: relative; display: inline-block; }
+  .struck::after { content: ''; position: absolute; left: -4px; right: -4px; top: 48%; height: 2.5px; background: var(--color-serial); rotate: -5deg; transform-origin: left; animation: strike 220ms ease-out both; }
+}
+
+@keyframes strike { from { transform: scaleX(0); } }
+@media (prefers-reduced-motion: reduce) { .struck::after { animation: none; } }

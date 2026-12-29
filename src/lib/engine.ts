@@ -1,0 +1,165 @@
+import { lineIsSafe, nextMove, numbersIn, type Move, type Position } from './bargain.ts';
+import { LANGUAGES } from './languages.ts';
+import { chat, chatJson, decide, speak, toEnglish, toSpoken, type Message } from './sarvam.ts';
+import type { Call, Errand } from './store.ts';
+
+/** Prism must be at least this sure before a reply counts as a yes. */
+const FIRM_AT = 0.8;
+const MAX_TURNS = 24;
+
+export type Draft = { job: string; when: string; limit: number | null };
+
+export async function draftErrand(text: string): Promise<Draft> {
+  const j = await chatJson(
+    `A customer in India said what they want a local shop or tradesperson to do:\n"""${text}"""\n\nAnswer only JSON in English: {"job": a verb phrase for what the shop must do, with any useful detail, like "repair an AC that is not cooling" or "deliver two 20 litre water cans", "when": when they want it or "as soon as possible", "limit": the most they will pay in rupees as a number or null if not said}`,
+  );
+  const limit = Number(j.limit);
+  return {
+    job: String(j.job ?? '').slice(0, 160),
+    when: String(j.when ?? 'as soon as possible').slice(0, 80),
+    limit: Number.isFinite(limit) && limit > 0 ? Math.round(limit) : null,
+  };
+}
+
+type Task = Pick<Errand, 'job' | 'when' | 'limit'>;
+type Spoken = { text: string; en: string; audio: string };
+
+async function voice(text: string, en: string | null, call: Call): Promise<Spoken> {
+  const { code, caller } = LANGUAGES[call.lang];
+  const [audio, english] = await Promise.all([speak(text, code, caller), en ?? toEnglish(text, code).catch(() => text)]);
+  return { text, en: english, audio };
+}
+
+async function fixedLine(en: string, call: Call): Promise<Spoken> {
+  return voice(await toSpoken(en, LANGUAGES[call.lang].code), en, call);
+}
+
+function say(call: Call, line: Spoken) {
+  call.turns.push({ who: 'caller', text: line.text, en: line.en });
+  return line;
+}
+
+export async function openCall(call: Call, task: Task): Promise<Spoken> {
+  call.status = 'live';
+  return say(
+    call,
+    await fixedLine(`Hello, I am an AI assistant calling for a customer. They need someone to ${task.job}, ${task.when}. How much will you charge?`, call),
+  );
+}
+
+async function readShop(call: Call, reply: string): Promise<Position> {
+  const said = call.turns.map((t) => `${t.who === 'shop' ? 'SHOP' : 'CALLER'}: ${t.text}`).join('\n');
+  const asked = call.turns.findLast((t) => t.who === 'caller')?.text ?? '';
+  const [j, sure] = await Promise.all([
+    chatJson(
+      `Phone call transcript:\n${said}\n\nGive the SHOP's position after its LAST message. Answer only JSON: {"price": total rupees the shop now asks or accepts, or null if unclear, "firm": true only for a definite yes to doing the job, not maybe or "we'll see", "time": the specific time the shop agreed to, written in English like "tomorrow 10 AM", or null, "refused": true only if the shop will not do this job at all or it is a wrong number}`,
+    ),
+    decide(
+      `Caller: ${asked}\nShop: ${reply}`,
+      'Did the shop make a definite commitment to do the job?',
+      'The shop definitely commits, with no hedge or condition',
+      'The shop hedges, says maybe, we will see, will try, will ask someone, call later, or adds a condition',
+    ),
+  ]);
+  const price = Number(j.price);
+  // A price counts only if someone in this call said it.
+  const heard = new Set(call.turns.flatMap((t) => numbersIn(t.text)));
+  const lastAsk = call.bids.findLast((b) => b.by === 'shop')?.price ?? 0;
+  const offered = call.bids.findLast((b) => b.by === 'us')?.price ?? 0;
+  return {
+    // "Not even for 800" names no new price, so the shop's last ask above our offer still stands.
+    price: j.price !== null && Number.isFinite(price) && heard.has(price) ? price : lastAsk > offered ? lastAsk : null,
+    firm: j.firm === true && sure >= FIRM_AT,
+    time: typeof j.time === 'string' && j.time.trim() ? j.time.trim().slice(0, 60) : null,
+    refused: j.refused === true,
+  };
+}
+
+async function bargainLine(call: Call, task: Task, move: Extract<Move, { price: number; kind: 'offer' | 'pin' }>): Promise<Spoken> {
+  const lang = LANGUAGES[call.lang];
+  const instruction =
+    move.kind === 'offer'
+      ? `Bargain politely. Offer ${move.price} rupees and ask what time they can do it.`
+      : `Ask for a clear yes at ${move.price} rupees and an exact time.`;
+  const messages: Message[] = [
+    {
+      role: 'system',
+      content: `You are an AI assistant on a phone call to a shop for a customer. Speak only everyday spoken ${lang.name} in its own script, one or two short sentences. Write prices as digits. Job: ${task.job}, ${task.when}. Say nothing about what the customer can afford. Use no price except the one in the instruction. If the shop asks something you do not know, say you will check with the customer. INSTRUCTION FOR THIS TURN: ${instruction}`,
+    },
+    { role: 'user', content: '(shop picks up)' },
+    ...call.turns.map((t): Message => ({ role: t.who === 'caller' ? 'assistant' : 'user', content: t.text })),
+  ];
+  const allowed = [move.price, ...call.bids.filter((b) => b.by === 'shop').map((b) => b.price), ...numbersIn(`${task.job} ${task.when}`)];
+  for (let i = 0; i < 2; i++) {
+    const text = await chat(messages, { temperature: 0.3 + i * 0.3 });
+    if (lineIsSafe(text, allowed) && numbersIn(text).includes(move.price)) return voice(text, null, call);
+  }
+  return fixedLine(
+    move.kind === 'offer'
+      ? `Can you do it for ${move.price} rupees? What time can you do it?`
+      : `Please tell me clearly: is ${move.price} rupees confirmed, and at what exact time?`,
+    call,
+  );
+}
+
+function closingLine(m: Extract<Move, { kind: 'close' }>): string {
+  if (m.outcome === 'quote')
+    return `Thank you. I have noted ${m.price} rupees, ${m.time}. I will ask the customer now. Please wait for their confirmation before you come.`;
+  if (m.outcome === 'over_limit') return 'Thank you for telling me your price. I will let the customer know. Goodbye.';
+  if (m.outcome === 'refused') return 'No problem, thank you for your time. Goodbye.';
+  return 'It is not confirmed yet. I will tell the customer. Thank you, goodbye.';
+}
+
+/** One full turn: read the shop's reply, let code choose the move, voice it. */
+export async function hearShop(call: Call, task: Task, reply: string): Promise<Spoken> {
+  const [en, pos] = await Promise.all([
+    toEnglish(reply, LANGUAGES[call.lang].code).catch(() => reply),
+    (async () => {
+      call.turns.push({ who: 'shop', text: reply, en: reply });
+      return readShop(call, reply);
+    })(),
+  ]);
+  call.turns[call.turns.length - 1].en = en;
+  if (pos.price !== null && call.bids.findLast((b) => b.by === 'shop')?.price !== pos.price) call.bids.push({ by: 'shop', price: pos.price });
+
+  let move = nextMove(task.limit, call.step, call.pins, pos);
+  if (move.kind !== 'close' && call.turns.length >= MAX_TURNS)
+    move = { kind: 'close', outcome: 'not_firm', price: pos.price, time: null };
+
+  if (move.kind === 'close') {
+    Object.assign(call, { status: 'done', outcome: move.outcome, price: move.price, time: move.time });
+    return say(call, await fixedLine(closingLine(move), call));
+  }
+  if (move.kind === 'offer') {
+    call.step = move.step;
+    call.bids.push({ by: 'us', price: move.price });
+  } else call.pins++;
+  return say(call, await bargainLine(call, task, move));
+}
+
+export async function confirmLine(call: Call): Promise<Spoken> {
+  return say(call, await fixedLine(`Good news. The customer has confirmed: ${call.price} rupees, ${call.time}. Thank you, see you then.`, call));
+}
+
+const PERSONAS = [
+  (limit: number) => `Ask ${round(limit * 1.25)} rupees first. You accept ${round(limit * 0.9)} or more if they bargain. When you agree, say a clear yes with the price and one exact time.`,
+  (limit: number) => `Your price is ${round(limit * 1.4)} rupees. You never go below ${round(limit * 1.2)}. You are busy but can give an exact time.`,
+  (limit: number) => `You are too polite to refuse. Never give a definite yes, never fix a time. Say you will see, maybe it will happen, call again tomorrow, roughly ${round(limit * 0.9)} or ${round(limit)}.`,
+];
+const round = (n: number) => Math.round(n / 10) * 10;
+
+/** An AI plays the shopkeeper, so one person can hear a whole call. */
+export async function practiceReply(call: Call, task: Task): Promise<{ text: string; audio: string }> {
+  const lang = LANGUAGES[call.lang];
+  const text = await chat(
+    [
+      {
+        role: 'system',
+        content: `You run a small local shop in India and answer the phone in everyday spoken ${lang.name}, in its own script. The work you do: ${task.job}. ${PERSONAS[call.slot % PERSONAS.length](task.limit)} One short sentence per turn. Write prices as digits.`,
+      },
+      ...call.turns.map((t): Message => ({ role: t.who === 'caller' ? 'user' : 'assistant', content: t.text })),
+    ],
+    { temperature: 0.5, maxTokens: 120 },
+  );
+  return { text, audio: await speak(text, lang.code, lang.shop) };
+}
