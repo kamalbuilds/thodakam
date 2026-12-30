@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { againPath, faithful, paperNotes, parseCheck, reminder, tally, verdict, verdictLine } from './quote.ts';
+import { againPath, distinct, faithful, paperNotes, parseCheck, reminder, tally, verdict, verdictLine } from './quote.ts';
 import { type Call, type Errand, type ErrandData } from './store.ts';
 
 const call = (p: Partial<Call>): Call => ({ id: 'c', errandId: 'e', shop: 'Sharma AC', lang: 'hi', practice: false, slot: 0, status: 'done', step: 0, pins: 0, turns: [], bids: [], outcome: 'quote', price: 650, time: 'tomorrow 10 AM', booked: false, ...p });
@@ -18,6 +18,14 @@ test('the haggle stays off the paper, real extra charges stay on', () => {
   const bids = [{ by: 'shop', price: 900 }, { by: 'us', price: 600 }, { by: 'shop', price: 720 }] as const;
   const notes = ['The 600 rupees offer was too little', 'The quoted price is 720 rupees', 'Your offer was low', 'Visit charge 150 is extra', 'Compressor costs extra', 'Gas refill is 600 extra', 'Could not go down to 600 rupees'];
   assert.deepEqual(paperNotes(notes, [...bids]), ['Visit charge 150 is extra', 'Compressor costs extra', 'Gas refill is 600 extra']);
+});
+
+test('a note said twice in other words is listed once, a new figure is not lost', () => {
+  assert.deepEqual(distinct(['The thermostat part might need separate installation', 'The thermostat part might need to be installed separately', 'Quality parts are required for the repair work']), [
+    'The thermostat part might need separate installation',
+    'Quality parts are required for the repair work',
+  ]);
+  assert.equal(distinct(['Gas refill is 600 extra', 'Gas refill is 900 extra']).length, 2);
 });
 
 test('only a yes or no and whole rupees are accepted', () => {

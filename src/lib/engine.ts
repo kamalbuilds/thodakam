@@ -1,6 +1,7 @@
 import { lineIsSafe, nextMove, numbersIn, type Move, type Position } from './bargain.ts';
 import { isLang, LANGUAGES, type Lang } from './languages.ts';
 import { readsSameNumbers } from './tell.ts';
+import { distinct } from './quote.ts';
 import { chat, chatJson, decide, speak, toEnglish, toSpoken, type Message } from './sarvam.ts';
 import type { Call, Errand, Message as Said } from './store.ts';
 
@@ -133,8 +134,8 @@ async function shopNotes(call: Call): Promise<string[]> {
     `Phone call between a caller and a shop:\n${call.turns.map((t) => `${t.who === 'shop' ? 'SHOP' : 'CALLER'}: ${t.en}`).join('\n')}\n\nList what the SHOP said that the customer should know, apart from the job's price and the arrival time: extra charges, parts, guarantee, what is included, conditions, why they could not agree. Each note must be a different fact. Leave out the job's price, the arrival time and remarks about our offers. Use only what the shop said. Answer only JSON: {"notes": up to 3 short English phrases of at most 14 words, or an empty list}`,
   );
   const heard = new Set(call.turns.filter((t) => t.who === 'shop').flatMap((t) => [...numbersIn(t.en), ...numbersIn(t.text)]));
-  return (Array.isArray(j.notes) ? j.notes : [])
-    .filter((n): n is string => typeof n === 'string' && n.trim() !== '' && numbersIn(n).every((x) => heard.has(x)))
+  const notes = (Array.isArray(j.notes) ? j.notes : []).filter((n): n is string => typeof n === 'string' && n.trim() !== '' && numbersIn(n).every((x) => heard.has(x)));
+  return distinct(notes)
     .slice(0, 3)
     .map((n) => n.trim().replace(/\.+$/, '').slice(0, 140));
 }

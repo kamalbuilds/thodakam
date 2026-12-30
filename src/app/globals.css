@@ -98,7 +98,7 @@ body { min-height: 100dvh; font-size: 16px; line-height: 1.45; }
   .said-now { box-shadow: inset 3px 0 0 var(--color-ink); }
 
   /* --ours, --shop and --limit run 0 to 1 along the free width between the two number boxes. */
-  .track { --side: calc(var(--chars) * 0.52em); --free: calc(100cqw - 2 * var(--side)); container-type: inline-size; position: relative; z-index: -1; height: 66px; font-family: var(--font-hand); font-size: 32px; font-weight: 700; line-height: 40px; white-space: nowrap; }
+  .track { --side: calc(var(--chars) * 0.52em + 0.7em); --free: calc(100cqw - 2 * var(--side)); container-type: inline-size; position: relative; z-index: -1; height: 66px; font-family: var(--font-hand); font-size: 32px; font-weight: 700; line-height: 40px; white-space: nowrap; }
   .track-ours, .track-shop, .track-gap, .track-limit { position: absolute; left: 0; bottom: 4px; transition: transform 600ms cubic-bezier(0.2, 0.8, 0.2, 1); }
   .track-ours { transform: translateX(calc(var(--side) + var(--free) * var(--ours) - 100% - 6px)); color: var(--color-soft); text-align: right; }
   .track-shop { transform: translateX(calc(var(--side) + var(--free) * var(--shop) + 6px)); }

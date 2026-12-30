@@ -16,6 +16,23 @@ export function paperNotes(notes: string[], bids: Bid[]): string[] {
   return notes.filter((n) => !/\boffer/i.test(n) && (COSTS.test(n) || !numbersIn(n).some((x) => bids.some((b) => b.price === x))));
 }
 
+const wordsOf = (s: string) => new Set(s.toLowerCase().match(/[\p{L}\p{N}]{4,}/gu) ?? []);
+
+/** Drops a note that mostly repeats the words and the figures of an earlier one. */
+export function distinct(notes: string[]): string[] {
+  const kept: string[] = [];
+  for (const n of notes) {
+    const w = wordsOf(n);
+    const repeats = kept.some((k) => {
+      const v = wordsOf(k);
+      const shared = [...w].filter((x) => v.has(x)).length;
+      return shared / Math.max(1, Math.min(w.size, v.size)) >= 0.6 && numbersIn(k).join() === numbersIn(n).join();
+    });
+    if (!repeats) kept.push(n);
+  }
+  return kept;
+}
+
 /** Null when the body is not an answer to "did they come, and what did you pay". */
 export function parseCheck(body: unknown): Omit<Check, 'at'> | null {
   const { came, paid = null } = (body ?? {}) as Record<string, unknown>;
