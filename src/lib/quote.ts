@@ -18,10 +18,13 @@ export function paperNotes(notes: string[], bids: Bid[]): string[] {
 
 const wordsOf = (s: string) => new Set(s.toLowerCase().match(/[\p{L}\p{N}]{4,}/gu) ?? []);
 
-/** Drops a note that mostly repeats the words and the figures of an earlier one. */
+const ABOUT_THE_BARGAIN = /\b(agree\w* (?:to|on|at|with) (?:the |our |a |this )?(?:lower |reduced |final |offered )*(?:price|offer|\d+ rupees)|lower price|less than|our offer)\b/i;
+
+/** Drops notes about the bargaining itself, and a note that mostly repeats the words and the figures of an earlier one. */
 export function distinct(notes: string[]): string[] {
   const kept: string[] = [];
   for (const n of notes) {
+    if (ABOUT_THE_BARGAIN.test(n)) continue;
     const w = wordsOf(n);
     const repeats = kept.some((k) => {
       const v = wordsOf(k);

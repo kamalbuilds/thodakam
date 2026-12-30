@@ -1,4 +1,4 @@
-import { lineIsSafe, nextMove, numbersIn, type Move, type Position } from './bargain.ts';
+import { claimsForCustomer, lineIsSafe, nextMove, numbersIn, type Move, type Position } from './bargain.ts';
 import { isLang, LANGUAGES, type Lang } from './languages.ts';
 import { readsSameNumbers } from './tell.ts';
 import { distinct } from './quote.ts';
@@ -110,7 +110,10 @@ async function bargainLine(call: Call, task: Task, move: Extract<Move, { price: 
   const allowed = [move.price, ...call.bids.filter((b) => b.by === 'shop').map((b) => b.price), ...numbersIn(`${task.job} ${task.when} ${time ?? ''}`)];
   for (let i = 0; i < 2; i++) {
     const text = await chat(messages, { temperature: 0.3 + i * 0.3 });
-    if (lineIsSafe(text, allowed) && numbersIn(text).includes(move.price)) return voice(text, null, call);
+    if (!lineIsSafe(text, allowed) || !numbersIn(text).includes(move.price)) continue;
+    // A line we cannot read back in English is not spoken.
+    const en = await toEnglish(text, lang.code).catch(() => null);
+    if (en && !claimsForCustomer(en)) return voice(text, en, call);
   }
   return fixedLine(
     move.kind === 'offer'
@@ -131,7 +134,7 @@ function closingLine(m: Extract<Move, { kind: 'close' }>): string {
 /** What else the shop told us. A note with a number nobody said is dropped. */
 async function shopNotes(call: Call): Promise<string[]> {
   const j = await chatJson(
-    `Phone call between a caller and a shop:\n${call.turns.map((t) => `${t.who === 'shop' ? 'SHOP' : 'CALLER'}: ${t.en}`).join('\n')}\n\nList what the SHOP said that the customer should know, apart from the job's price and the arrival time: extra charges, parts, guarantee, what is included, conditions, why they could not agree. Each note must be a different fact. Leave out the job's price, the arrival time and remarks about our offers. Use only what the shop said. Answer only JSON: {"notes": up to 3 short English phrases of at most 14 words, or an empty list}`,
+    `Phone call between a caller and a shop:\n${call.turns.map((t) => `${t.who === 'shop' ? 'SHOP' : 'CALLER'}: ${t.en}`).join('\n')}\n\nList what the SHOP said that the customer should know, apart from the job's price and the arrival time: extra charges, parts, guarantee, what is included, conditions, why their work costs more. Each note must be a different fact. Leave out the job's price, the arrival time and remarks about our offers. Use only what the shop said. Answer only JSON: {"notes": up to 3 short English phrases of at most 14 words, or an empty list}`,
   );
   const heard = new Set(call.turns.filter((t) => t.who === 'shop').flatMap((t) => [...numbersIn(t.en), ...numbersIn(t.text)]));
   const notes = (Array.isArray(j.notes) ? j.notes : []).filter((n): n is string => typeof n === 'string' && n.trim() !== '' && numbersIn(n).every((x) => heard.has(x)));

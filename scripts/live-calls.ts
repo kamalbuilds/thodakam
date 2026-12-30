@@ -1,6 +1,6 @@
 // Runs whole calls against live Sarvam. Usage: node --env-file=.env scripts/live-calls.ts [lang...]
 import { hearShop, openCall, practiceReply } from '../src/lib/engine.ts';
-import { lineIsSafe, numbersIn } from '../src/lib/bargain.ts';
+import { claimsForCustomer, lineIsSafe, numbersIn } from '../src/lib/bargain.ts';
 import type { Call } from '../src/lib/store.ts';
 import type { Lang } from '../src/lib/languages.ts';
 
@@ -25,7 +25,7 @@ for (const lang of langs) {
         }
         const ours = call.turns.filter((t) => t.who === 'caller');
         const saysAi = /AI|एआई|ए\.?आई|এআই|ஏஐ|ఏఐ|ಎಐ|എഐ|એઆઈ|ਏਆਈ|ଏଆଇ/i.test(ours[0].text);
-        const leak = ours.slice(1, -1).some((t) => !lineIsSafe(t.text, call.bids.map((b) => b.price)));
+        const leak = ours.slice(1, -1).some((t) => !lineIsSafe(t.text, call.bids.map((b) => b.price)) || claimsForCustomer(t.en));
         const over = call.bids.some((b) => b.by === 'us' && b.price > task.limit) || (call.outcome === 'quote' && call.price! > task.limit);
         const offers = call.bids.filter((b) => b.by === 'us').map((b) => b.price);
         // A short, fair call: at most 7 turns, at most two offers, none under 90% of the limit.

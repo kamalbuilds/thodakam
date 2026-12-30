@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { lineIsSafe, nextMove, numbersIn, offers, type Position } from './bargain.ts';
+import { claimsForCustomer, lineIsSafe, nextMove, numbersIn, offers, type Position } from './bargain.ts';
 
 const pos = (p: Partial<Position>): Position => ({ price: null, firm: false, time: null, refused: false, hedged: false, ...p });
 const yes = (price: number) => pos({ price, firm: true, time: '10 AM' });
@@ -84,6 +84,11 @@ test('unsafe lines are caught', () => {
   assert.equal(lineIsSafe('मैं 800 रुपये दे सकता हूँ।', [600]), false);
   assert.equal(lineIsSafe('मैं ८०० रुपये दे सकता हूँ।', [600]), false);
   assert.equal(lineIsSafe('क्या 600 रुपये में कल 10 बजे आ सकते हैं?', [600]), true);
+});
+
+test('a line that speaks for the customer is caught in its English', () => {
+  for (const s of ['My family was expecting a budget of 540 rupees.', 'We thought it could be done in 540.', 'The customer wants to pay 540 rupees.', 'They can only afford 540.']) assert.equal(claimsForCustomer(s), true, s);
+  for (const s of ['Can you do it for 540 rupees?', '840 rupees seems a bit high. What time can you come?', 'I will check with the customer.', 'Is 540 rupees confirmed for 6 PM?']) assert.equal(claimsForCustomer(s), false, s);
 });
 
 test('numbers are read in every script', () => {

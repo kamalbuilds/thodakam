@@ -62,6 +62,10 @@ export const numbersIn = (text: string): number[] => (plainDigits(text).match(/\
 const BUDGET_WORDS =
   /budget|limit|maximum|अधिकतम|ज़्यादा से ज़्यादा|जास्तीत जास्त|সর্বোচ্চ|அதிகபட்ச|గరిష్ట|പരമാവധി|વધુમાં વધુ|ਵੱਧ ਤੋਂ ਵੱਧ|ସର୍ବାଧିକ|बजट|लिमिट|सीमा|मर्यादा|বাজেট|সীমা|பட்ஜெட்|வரம்பு|బడ్జెట్|పరిమితి|ಬಜೆಟ್|ಮಿತಿ|ಗರಿಷ್ಠ|ബജറ്റ്|പരിധി|બજેટ|મર્યાદા|ਬਜਟ|ਸੀਮਾ|ବଜେଟ|ସୀମା/i;
 
+/** Words that put a claim in the customer's mouth, checked on the English of a drafted line in any language. */
+const CUSTOMER_CLAIMS = /\b(budget|limit|maximum|afford\w*|expect\w*|hop(?:e|es|ed|ing)|thought|think\w*|family|willing|agreed|told|wants? to (?:pay|spend)|only ha(?:s|ve))\b/i;
+export const claimsForCustomer = (en: string): boolean => CUSTOMER_CLAIMS.test(en);
+
 /** True when a drafted line says only what this move allows. */
 export function lineIsSafe(line: string, allowed: number[]): boolean {
   if (!line.trim() || line.length > 400 || BUDGET_WORDS.test(line)) return false;

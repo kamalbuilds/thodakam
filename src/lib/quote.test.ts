@@ -26,6 +26,7 @@ test('a note said twice in other words is listed once, a new figure is not lost'
     'Quality parts are required for the repair work',
   ]);
   assert.equal(distinct(['Gas refill is 600 extra', 'Gas refill is 900 extra']).length, 2);
+  assert.deepEqual(distinct(['The shop agreed to the lower price', 'The shop will not come for less than 720 rupees', 'Thermostat costs extra', 'The shop agreed to a 3 month guarantee']), ['Thermostat costs extra', 'The shop agreed to a 3 month guarantee']);
 });
 
 test('only a yes or no and whole rupees are accepted', () => {
