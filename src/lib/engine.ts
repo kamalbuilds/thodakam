@@ -55,7 +55,7 @@ async function readShop(call: Call, reply: string): Promise<Position> {
   const asked = call.turns.findLast((t) => t.who === 'caller')?.text ?? '';
   const [j, sure] = await Promise.all([
     chatJson(
-      `Phone call transcript:\n${said}\n\nGive the SHOP's position after its LAST message. Answer only JSON: {"price": total rupees the shop now asks or accepts, or null if unclear, "firm": true only for a definite yes to doing the job, not maybe or "we'll see", "time": the specific time the shop agreed to, written in English like "tomorrow 10 AM", or null, "refused": true only if the shop will not do this job at all or it is a wrong number}`,
+      `Phone call transcript:\n${said}\n\nGive the SHOP's position after its LAST message. Answer only JSON: {"price": total rupees the shop now asks or accepts, or null if unclear, "firm": true only for a definite yes to doing the job, not maybe or "we'll see", "time": the specific time the shop agreed to, written in English like "tomorrow 10 AM", or null, "hedged": true only if the SHOP's LAST message puts off committing, like maybe, we will see, will try, cannot say or call later; false for a clear yes, a clear no or a price it insists on, "refused": true only if the shop will not do this job at all or it is a wrong number}`,
     ),
     decide(
       `Caller: ${asked}\nShop: ${reply}`,
@@ -76,6 +76,7 @@ async function readShop(call: Call, reply: string): Promise<Position> {
     firm: j.firm === true && sure >= FIRM_AT,
     time: typeof j.time === 'string' && j.time.trim() ? j.time.trim().slice(0, 60) : null,
     refused: j.refused === true,
+    hedged: j.hedged === true,
   };
 }
 
@@ -174,7 +175,11 @@ export async function hearShop(call: Call, task: Task, reply: string): Promise<S
   if (move.kind === 'offer') {
     call.step = move.step;
     call.bids.push({ by: 'us', price: move.price });
-  } else call.pins++;
+  } else {
+    call.pins++;
+    // Pinning a dodging shop can name a price of ours for the first time.
+    if (!call.bids.some((b) => b.price === move.price)) call.bids.push({ by: 'us', price: move.price });
+  }
   return say(call, await bargainLine(call, task, move, pos.time));
 }
 

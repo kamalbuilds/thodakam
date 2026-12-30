@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { lineIsSafe, nextMove, numbersIn, offers, type Position } from './bargain.ts';
 
-const pos = (p: Partial<Position>): Position => ({ price: null, firm: false, time: null, refused: false, ...p });
+const pos = (p: Partial<Position>): Position => ({ price: null, firm: false, time: null, refused: false, hedged: false, ...p });
 const yes = (price: number) => pos({ price, firm: true, time: '10 AM' });
 
 test('at most two offers: the first at 90% of the limit or more, the last the limit', () => {
@@ -55,16 +55,18 @@ test('a maybe is pinned once, then closed, never quoted', () => {
 });
 
 test('a shop still vague after the time question is pinned, not bargained', () => {
-  assert.deepEqual(nextMove(800, 0, 0, pos({ price: 800 }), false), { kind: 'pin', price: 800 });
+  assert.deepEqual(nextMove(800, 0, 0, pos({ price: 800, hedged: true }), false), { kind: 'pin', price: 800 });
+  // A shop that names its own price without hedging is countered, not pinned.
+  assert.deepEqual(nextMove(800, 0, 0, pos({ price: 750 }), false), { kind: 'offer', price: 720, step: 1 });
   // Saying yes to the pinned price is a quote, and a new higher price ends the call.
   assert.deepEqual(nextMove(800, 0, 1, yes(800), false), { kind: 'close', outcome: 'quote', price: 800, time: '10 AM' });
   assert.deepEqual(nextMove(800, 0, 1, pos({ price: 900, time: '9 AM' }), false), { kind: 'close', outcome: 'over_limit', price: 900, time: '9 AM' });
 });
 
 test('a shop that names no price and no time is pinned, not outbid against ourselves', () => {
-  for (const step of [0, 1]) assert.deepEqual(nextMove(800, step, 0, pos({}), false), { kind: 'pin', price: 720 });
+  for (const step of [0, 1]) assert.deepEqual(nextMove(800, step, 0, pos({ hedged: true }), false), { kind: 'pin', price: 720 });
   // With a time in hand, a no to our offer still gets the last offer.
-  assert.deepEqual(nextMove(800, 1, 0, pos({ time: '9 AM' }), false), { kind: 'offer', price: 800, step: 2 });
+  assert.deepEqual(nextMove(800, 1, 0, pos({ time: '9 AM', hedged: true }), false), { kind: 'offer', price: 800, step: 2 });
 });
 
 test('a firm yes without a time is not a quote', () => {

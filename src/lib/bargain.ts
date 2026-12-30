@@ -3,6 +3,8 @@ export type Position = {
   firm: boolean;
   time: string | null;
   refused: boolean;
+  /** The last reply put off committing: maybe, we will see, call later. */
+  hedged: boolean;
 };
 
 export type Outcome = 'quote' | 'over_limit' | 'not_firm' | 'refused';
@@ -36,9 +38,9 @@ export function nextMove(limit: number, step: number, pins: number, pos: Positio
   if (price !== null && price <= ceiling && pos.firm && pos.time) return { kind: 'close', outcome: 'quote', price, time: pos.time };
   if (!pins) {
     // A shop that dodges the price and the time is pinned, not outbid against ourselves.
-    if (!first && price === null && !pos.time && !pos.firm) return { kind: 'pin', price: ladder[Math.max(step - 1, 0)] };
-    // Past the first reply with nothing offered yet means we had to ask the time: a soft yes now is pinned, not bargained.
-    const soft = !first && step === 0 && !pos.firm;
+    if (!first && price === null && !pos.time && pos.hedged) return { kind: 'pin', price: ladder[Math.max(step - 1, 0)] };
+    // Past the first reply with nothing offered yet means we had to ask the time: a dodge now is pinned, not bargained.
+    const soft = !first && step === 0 && pos.hedged;
     if (price !== null && price <= (soft ? limit : ceiling)) return { kind: 'pin', price };
     if (step < ladder.length) return { kind: 'offer', price: ladder[step], step: step + 1 };
   }
