@@ -34,7 +34,7 @@ export type Call = {
 export type Message = { who: 'you' | 'agent'; text: string };
 /** What the customer told us after the booked job. */
 export type Check = { came: boolean; paid: number | null; at: number };
-export type Errand = { id: string; at?: number; said?: string; job: string; when: string; limit: number; callIds: string[]; bookedCallId: string | null; kept?: Check };
+export type Errand = { id: string; at?: number; said?: string; job: string; when: string; limit: number; callIds: string[]; bookedCallId: string | null; kept?: Check; lang?: Lang };
 
 const MONTH = 60 * 60 * 24 * 30;
 const url = process.env.KV_REST_API_URL ?? process.env.UPSTASH_REDIS_REST_URL;

@@ -14,7 +14,7 @@ export const POST = route(async (req) => {
   if (!(limit >= 20 && limit <= 1_000_000)) throw new ApiError(400, 'Set the most you will pay, from ₹20.');
   if (!shops.length || !shops.every((s) => isLang(s.lang))) throw new ApiError(400, 'Pick a language for each shop.');
 
-  const errand: Errand = { id: newId(), at: Date.now(), said, job, when, limit, callIds: [], bookedCallId: null };
+  const errand: Errand = { id: newId(), at: Date.now(), said, job, when, limit, callIds: [], bookedCallId: null, ...(isLang(b.lang) && { lang: b.lang }) };
   const calls = shops.map((s, slot): Call => ({
     id: newId(),
     errandId: errand.id,
