@@ -18,4 +18,8 @@ const icon = (d: string) =>
 export const Send = icon('M12 20V4M5 11l7-7 7 7');
 export const Plus = icon('M12 5v14M5 12h14');
 export const Menu = icon('M4 7h16M4 12h16M4 17h16');
+export const Close = icon('M6 6l12 12M18 6L6 18');
+export const Play = icon('M8 5l11 7-11 7z');
+export const Sound = icon('M4 10v4h4l5 4V6L8 10zM17 9a4.5 4.5 0 0 1 0 6');
+export const Muted = icon('M4 10v4h4l5 4V6L8 10zM17 10l4 4M21 10l-4 4');
 export const Chart = icon('M5 12l4 4L19 6M5 20h14');

@@ -3,19 +3,22 @@ import Link from 'next/link';
 import { usePathname, useSearchParams } from 'next/navigation';
 import { Suspense, useEffect, useRef } from 'react';
 import type { ErrandData } from '@/lib/store';
+import { useFloor } from './floor/lines';
+import { doing } from './floor/row';
 import { agreed, over, summary, upper, useHistory } from './history';
 import { Chart, Menu, Plus } from './icons';
 import { rupees } from './slip';
 
 function Shops({ data }: { data: ErrandData }) {
   const open = useSearchParams().get('shop');
+  const { lines } = useFloor();
   return (
     <ul className="mt-1 mb-2 ml-3 border-l border-white/35 pl-2">
       {data.calls.map((c) => (
         <li key={c.id}>
           <Link href={`/e/${data.errand.id}?shop=${c.id}`} aria-current={open === c.id ? 'true' : undefined} className="side-link flex min-h-10 items-center justify-between gap-2 text-[15px]">
             <span className="truncate">{c.shop}</span>
-            <span className="shrink-0 text-sm">{agreed(c) ? rupees(c.price!) : over(c) ? 'No' : c.status === 'live' ? 'Talking' : ''}</span>
+            <span className="shrink-0 text-sm">{agreed(c) ? rupees(c.price!) : over(c) ? 'No' : c.status === 'live' || lines[c.id] ? doing(c, lines[c.id]).text : ''}</span>
           </Link>
         </li>
       ))}
@@ -26,6 +29,7 @@ function Shops({ data }: { data: ErrandData }) {
 function Book() {
   const path = usePathname();
   const { errands } = useHistory();
+  const { lines } = useFloor();
   return (
     <div className="cloth flex h-full flex-col overflow-y-auto px-4 pt-5 pr-7 pb-6 text-white">
       <Link href="/" className="px-2 font-hand text-[30px] leading-none font-bold">Thoda Kam</Link>
@@ -41,7 +45,7 @@ function Book() {
             <li key={d.errand.id}>
               <Link href={`/e/${d.errand.id}`} aria-current={here ? 'page' : undefined} className="side-link block py-2">
                 <span className="block truncate font-semibold">{upper(d.errand.job)}</span>
-                <span className="block truncate text-sm">{summary(d)}</span>
+                <span className="block truncate text-sm">{summary(d, lines)}</span>
               </Link>
               {here && <Suspense><Shops data={d} /></Suspense>}
             </li>
