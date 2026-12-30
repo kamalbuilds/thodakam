@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { LANGUAGES } from '@/lib/languages';
 import type { Call } from '@/lib/store';
+import { timeNow } from '@/lib/tell';
 import { agreed, over, reason, stamp, unsure, upper } from '../history';
 import { Muted } from '../icons';
 import { COPIES } from '../slip';
@@ -23,7 +24,7 @@ export function doing(c: Call, line?: Line): { text: string; tone: string } {
 export function Result({ call: c }: { call: Call }) {
   return (
     <>
-      <p className="text-lg leading-snug font-semibold">{agreed(c) ? `Comes ${c.time}` : `${reason(c)}${c.time ? `. Could come ${c.time}` : ''}`}</p>
+      <p className="text-lg leading-snug font-semibold">{agreed(c) ? `Comes ${timeNow(c.time!, c.agreedAt)}` : `${reason(c)}${c.time ? `. Could come ${c.time}` : ''}`}</p>
       {!!c.notes?.length && <ul className="mt-1 list-disc space-y-0.5 pl-5">{c.notes.map((n) => <li key={n}>{n}</li>)}</ul>}
       {c.sure !== undefined && (agreed(c) || (c.outcome === 'not_firm' && unsure(c))) && (
         <p className="mt-2 text-sm text-soft">Sure it was a real yes: {Math.round(c.sure * 100)}%. I need 80%.</p>

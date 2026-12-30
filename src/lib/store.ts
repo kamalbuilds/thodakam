@@ -15,6 +15,8 @@ export type Call = {
   status: 'ringing' | 'live' | 'done' | 'declined';
   step: number;
   pins: number;
+  /** We already asked the shop to say its price again. */
+  askedPrice?: boolean;
   turns: Turn[];
   bids: Bid[];
   outcome: Outcome | null;

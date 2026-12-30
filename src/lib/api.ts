@@ -1,4 +1,5 @@
 import { get, put, lock, underCap, unlock, type Call, type Errand } from './store.ts';
+import { timeNow } from './tell.ts';
 
 export class ApiError extends Error {
   status: number;
@@ -60,7 +61,7 @@ export function shopView(call: Call, errand: Errand) {
     status: call.status,
     outcome: call.outcome,
     price: call.price,
-    time: call.time,
+    time: call.time && timeNow(call.time, call.agreedAt),
     turns: call.turns.map(({ who, text }) => ({ who, text })),
     job: errand.job,
     when: errand.when,

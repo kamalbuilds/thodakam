@@ -6,7 +6,7 @@ import { LANGUAGES } from '@/lib/languages';
 import { faithful, paperNotes } from '@/lib/quote';
 import { toSpoken } from '@/lib/sarvam';
 import { SHOP_TEXT } from '@/lib/shop-text';
-import { get, lock, put, unlock, type Call, type Errand } from '@/lib/store';
+import { get, lock, put, underCap, unlock, type Call, type Errand } from '@/lib/store';
 
 export const maxDuration = 60;
 
@@ -18,6 +18,8 @@ async function shopWords(call: Call, english: Words): Promise<Words> {
   const { code } = LANGUAGES[call.lang];
   if (code === 'en-IN') return english;
   if (call.spoken) return call.spoken;
+  // One paid try at a time, under the site's cap. The lock runs out by itself, so a failure is not retried on every view.
+  if (!(await lock(`words:${call.id}`)) || !(await underCap('all', 1500))) return english;
   try {
     const [job, time, ...notes] = await Promise.all(
       [english.job, english.time, ...english.notes].map(async (s) => faithful(s, await toSpoken(s, code))),

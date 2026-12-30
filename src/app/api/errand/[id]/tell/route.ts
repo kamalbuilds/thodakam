@@ -2,7 +2,7 @@ import { ApiError, route, spend } from '@/lib/api';
 import { LANGUAGES, type Lang } from '@/lib/languages';
 import { speak, toSpoken } from '@/lib/sarvam';
 import { get, loadErrand, lock, put, unlock } from '@/lib/store';
-import { tellText } from '@/lib/tell';
+import { indiaDay, tellText } from '@/lib/tell';
 
 export const maxDuration = 60;
 
@@ -17,8 +17,8 @@ export const POST = route(async (req, ctx: { params: Promise<{ id: string }> }) 
   if (!calls.length || calls.length < errand.callIds.length || !calls.every((c) => c.status === 'done' || c.status === 'declined'))
     throw new ApiError(409, 'Still on the calls.');
 
-  // Booking changes what there is to say, so it is part of the key.
-  const key = `tell:${id}:${errand.bookedCallId ?? ''}`;
+  // Booking and the day change what there is to say, so both are part of the key.
+  const key = `tell:${id}:${errand.bookedCallId ?? ''}:${indiaDay(Date.now())}`;
   const kept = await get<Told>(key);
   if (kept) return kept;
   await spend(req);

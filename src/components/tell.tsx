@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { CUSTOMER_TEXT } from '@/lib/customer-text';
 import { LANGUAGES, type Lang } from '@/lib/languages';
+import { hear as listenTo } from './floor/lines';
 import { play, post, stopSpeaker, unlockSpeaker } from './client';
 
 /** One button that says how the calls went, in the customer's language. Render it once every call is over. */
@@ -20,6 +21,7 @@ export function Tell({ errandId, lang = 'en' }: { errandId: string; lang?: Lang 
   }, []);
 
   async function hear() {
+    listenTo(null);
     unlockSpeaker();
     setBusy(true);
     setError('');

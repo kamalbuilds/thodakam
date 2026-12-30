@@ -51,7 +51,7 @@ async function run(call: Call, load: Load) {
   const advance = async (from: Call) => {
     let r: { shopAudio?: string; audio: string };
     try {
-      r = await post(`/api/call/${id}/${from.status === 'ringing' ? 'answer' : 'practice'}`, { practice: true });
+      r = await post(`/api/call/${id}/${from.status === 'ringing' ? 'answer' : 'practice'}`, { practice: true, errandId });
     } catch (e) {
       if ((e as { status?: number }).status !== 409) throw e;
       // The exchange asked for before a cut or a reload is still being worked out. Wait for it.

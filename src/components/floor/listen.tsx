@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 import { LANGUAGES } from '@/lib/languages';
 import type { Call } from '@/lib/store';
+import { stopSpeaker } from '../client';
 import { agreed, over } from '../history';
 import { Close, Muted, Play, Sound } from '../icons';
 import { COPIES, rupees } from '../slip';
@@ -95,6 +96,7 @@ function Conversation({ call, line, scale, limit, heard, onRetry, children }: Om
   /** Speaks the call from a line on. On a call still going it waits for the next line. */
   async function replay(from: number, only = false) {
     turnOff.current();
+    stopSpeaker();
     unlock();
     hear(call.id);
     setError('');
@@ -104,10 +106,10 @@ function Conversation({ call, line, scale, limit, heard, onRetry, children }: Om
       hush(call.id);
     };
     try {
-      for (let k = from; on; k++) {
+      call: for (let k = from; on; k++) {
         while (on && k >= now.current.turns.length) {
-          if (over(now.current)) on = false;
-          else await new Promise((r) => setTimeout(r, 400));
+          if (over(now.current)) break call;
+          await new Promise((r) => setTimeout(r, 400));
         }
         if (!on) break;
         if (now.current.turns[k].who === 'shop' && !shopVoiced) continue;

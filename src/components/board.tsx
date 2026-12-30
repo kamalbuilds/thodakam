@@ -3,7 +3,7 @@ import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Call, Message } from '@/lib/store';
-import { post } from './client';
+import { post, stopSpeaker } from './client';
 import { Composer } from './composer';
 import { dispatch, hear, keep, useFloor } from './floor/lines';
 import { Listen } from './floor/listen';
@@ -16,6 +16,7 @@ import { Kept } from './kept';
 import { QuoteActions } from './quote-actions';
 import { rupees } from './slip';
 import { Tell } from './tell';
+import { timeNow } from '@/lib/tell';
 
 const COUNT = ['No', 'One', 'Two', 'Three'];
 
@@ -35,12 +36,15 @@ export function Board({ id }: { id: string }) {
 
   const refresh = useCallback(() => load(id).then(() => setLost(''), (e: Error) => setLost(e.message)), [id, load]);
   const settled = data !== undefined && data.calls.every(over);
+  // A real shop learns of the booking from its own call page or from the quote we ask the customer to send.
+  const untold = data?.calls.find((c) => c.id === data.errand.bookedCallId && !c.practice && !c.booked);
+  const watching = !settled || untold !== undefined;
   useEffect(() => {
     void refresh();
-    if (settled) return;
+    if (!watching) return;
     const t = setInterval(() => document.visibilityState === 'visible' && void refresh(), 2500);
     return () => clearInterval(t);
-  }, [refresh, settled]);
+  }, [refresh, watching]);
 
   // Leaving the page silences the calls; they still run to their end.
   useEffect(() => () => hear(null), []);
@@ -55,8 +59,8 @@ export function Board({ id }: { id: string }) {
   }, [openId]);
   // On the floor, when the call you hear ends, you hear one that is still going.
   useEffect(() => {
-    if (!openId && heardEnded) hear(nextUp);
-  }, [openId, heardEnded, nextUp]);
+    if (!openId && heardEnded && !booking) hear(nextUp);
+  }, [openId, heardEnded, nextUp, booking]);
   useEffect(() => {
     if (!shopId) cameFromFloor.current = true;
   }, [shopId]);
@@ -67,9 +71,10 @@ export function Board({ id }: { id: string }) {
   }, [asking]);
 
   async function book(c: Call) {
+    setBooking(true);
+    stopSpeaker();
     unlock();
     hear(c.id);
-    setBooking(true);
     setError('');
     try {
       await post(`/api/errand/${id}/book`, { callId: c.id });
@@ -124,10 +129,10 @@ export function Board({ id }: { id: string }) {
   const hrefOf = (c: Call) => `/e/${id}?shop=${c.id}`;
   const link = (c: Call) => `${location.origin}/c/${c.id}`;
   const headline = booked
-    ? `Booked. ${booked.shop} comes ${booked.time} for ${rupees(booked.price!)}.`
+    ? `${untold ? `Booked. Now tell ${booked.shop}: ` : `Booked. ${booked.shop} comes `}${timeNow(booked.time!, booked.agreedAt)}${untold ? ',' : ' for'} ${rupees(booked.price!)}.`
     : settled
       ? best
-        ? `${COUNT[quotes.length]} of ${calls.length} agreed. Best is ${best.shop}: ${rupees(best.price!)}, ${best.time}.`
+        ? `${COUNT[quotes.length]} of ${calls.length} agreed. Best is ${best.shop}: ${rupees(best.price!)}, ${timeNow(best.time!, best.agreedAt)}.`
         : `No one agreed within ${rupees(errand.limit)}.`
       : fresh
         ? `${COUNT[calls.length]} calls are ready.`
@@ -170,7 +175,7 @@ export function Board({ id }: { id: string }) {
       <div className="flex-1 py-5 sm:py-8">
         {errand.said && (fresh || settled) && <p className="mine mb-6 whitespace-pre-line">{errand.said}</p>}
         <h1 aria-live="polite" className="max-w-[40ch] text-2xl leading-tight font-semibold text-balance sm:text-[34px]">{headline}</h1>
-        <p className={`mt-2 text-soft ${fresh || settled ? '' : 'max-sm:hidden'}`}>{upper(errand.job)}, {errand.when}. Your limit of {rupees(errand.limit)} stays with me.</p>
+        <p className={`mt-2 text-soft ${fresh || settled ? '' : 'max-sm:hidden'}`}>{upper(errand.job)}, {errand.when}. Your limit is {rupees(errand.limit)}. The shops are not told that.</p>
         {fresh && (
           <div className="mt-5 flex flex-wrap items-center gap-x-4 gap-y-2">
             <button className="btn btn-main" onClick={() => dispatch(calls, load)}>Hear a practice round</button>
@@ -179,6 +184,12 @@ export function Board({ id }: { id: string }) {
         )}
         {onHold.length > 0 && <button className="btn btn-main mt-4" onClick={() => dispatch(onHold, load)}>Carry on with the calls</button>}
         {best && canBook && <div className="mt-5">{bookButton(best, true)}</div>}
+        {booked && untold && (
+          <div className="mt-5">
+            <div className="flex"><QuoteActions call={booked} errand={errand} main /></div>
+            <p className="mt-2 text-soft">Send it the quote on WhatsApp so it knows you booked.</p>
+          </div>
+        )}
         {settled && !best && <Link href="/" className="btn btn-main mt-5">Try again with a new limit</Link>}
         {settled && <Tell errandId={id} lang={errand.lang} />}
 

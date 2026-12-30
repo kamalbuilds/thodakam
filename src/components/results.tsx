@@ -5,6 +5,7 @@ import { agreed, over, reason, upper, useHistory } from './history';
 import { Kept } from './kept';
 import { rupees } from './slip';
 import { tally } from '@/lib/quote';
+import { timeNow } from '@/lib/tell';
 
 type Row = { errand: Errand; call: Call };
 const day = (e: Errand) => (e.at ? `. Called ${new Date(e.at).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}` : '');
@@ -34,7 +35,7 @@ function Rows({ title, rows, empty }: { title: string; rows: Row[]; empty: strin
                       {asked && c.price && asked !== c.price ? <s className="mr-2 text-soft decoration-serial decoration-2">{rupees(asked)}</s> : null}
                       {c.price ? rupees(c.price) : asked ? rupees(asked) : <span className="font-sans text-base text-soft">No price</span>}
                     </span>
-                    <span>{c.time ? upper(c.time) : <span className="text-soft">No time given</span>}</span>
+                    <span>{c.time ? upper(timeNow(c.time, c.agreedAt)) : <span className="text-soft">No time given</span>}</span>
                     <span>
                       {errand.bookedCallId === c.id ? <span className="chip mr-2 text-yes">Booked</span> : !agreed(c) ? <span className="font-semibold">{reason(c)}. </span> : null}
                       {c.notes?.join('. ')}
@@ -57,8 +58,12 @@ export function Results() {
   const done = rows.filter((r) => over(r.call));
   const yes = done.filter((r) => agreed(r.call));
   const no = done.filter((r) => !agreed(r.call));
+  // Real shops only, once there is one: an AI playing the shop proves nothing about prices.
+  const real = done.filter((r) => !r.call.practice);
+  const counted = real.length ? real : done;
+  const said = counted.filter((r) => agreed(r.call)).length;
   const booked = yes.filter((r) => r.errand.bookedCallId === r.call.id);
-  const saved = booked.reduce((n, { call }) => n + Math.max(0, (firstAsk(call) ?? call.price!) - call.price!), 0);
+  const saved = booked.filter((r) => !r.call.practice).reduce((n, { call }) => n + Math.max(0, (firstAsk(call) ?? call.price!) - call.price!), 0);
   const open = rows.filter((r) => !over(r.call));
 
   if (!errands) return <p role="status" className="px-8 py-16 text-soft">Opening your results</p>;
@@ -74,14 +79,14 @@ export function Results() {
   return (
     <div className="mx-auto max-w-5xl px-5 py-10 lg:px-8">
       <h1 className="max-w-[26ch] text-[30px] leading-tight font-semibold text-balance sm:text-[38px]">
-        {yes.length} of {done.length} shops agreed{saved ? `, and bargaining took ${rupees(saved)} off` : ''}.
+        {real.length ? '' : 'Practice: '}{said} of {counted.length} shops agreed{saved ? `, and bargaining took ${rupees(saved)} off` : ''}.
       </h1>
-      <div className="mt-5 flex h-9 max-w-2xl gap-1" role="img" aria-label={`${yes.length} agreed, ${no.length} did not agree`}>
-        {[...yes, ...no].map((r) => <span key={r.call.id} className={`min-w-1 flex-1 rounded-[3px] ${agreed(r.call) ? 'bg-yes' : 'bg-serial'}`} />)}
+      <div className="mt-5 flex h-9 max-w-2xl gap-1" role="img" aria-label={`${said} agreed, ${counted.length - said} did not agree`}>
+        {[...counted].sort((a, b) => Number(agreed(b.call)) - Number(agreed(a.call))).map((r) => <span key={r.call.id} className={`min-w-1 flex-1 rounded-[3px] ${agreed(r.call) ? 'bg-yes' : 'bg-serial'}`} />)}
       </div>
       <p className="mt-2 text-soft">
-        <span className="font-semibold text-yes">{yes.length} agreed</span>, <span className="font-semibold text-serial">{no.length} did not</span>{open.length ? `, ${open.length} still open` : ''}.
-        {done.some((r) => r.call.practice) ? ' Practice calls, where AI plays the shop, are marked.' : ''}
+        <span className="font-semibold text-yes">{said} agreed</span>, <span className="font-semibold text-serial">{counted.length - said} did not</span>{open.length ? `, ${open.length} still open` : ''}.
+        {!real.length ? ' In practice calls AI plays the shop.' : real.length < done.length ? ' Practice calls, where AI plays the shop, are not counted.' : ''}
       </p>
 
       {booked.length > 0 && (
@@ -97,7 +102,7 @@ export function Results() {
             {booked.map(({ errand, call }) => (
               <li key={call.id} className="grid gap-3">
                 <Link href={`/e/${errand.id}`} className="slip lift block" style={{ '--copy': 'var(--color-copy-3)' } as React.CSSProperties}>
-                  <span className="block font-hand text-[26px] leading-tight">{upper(call.time!)}</span>
+                  <span className="block font-hand text-[26px] leading-tight">{upper(timeNow(call.time!, call.agreedAt))}</span>
                   <span className="mt-1 block font-semibold">{call.shop}, {rupees(call.price!)}</span>
                   <span className="block text-sm text-soft">{upper(errand.job)}{day(errand)}{call.practice ? '. Practice' : ''}</span>
                 </Link>

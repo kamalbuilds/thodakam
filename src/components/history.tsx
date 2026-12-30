@@ -1,6 +1,7 @@
 'use client';
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import type { Call, ErrandData } from '@/lib/store';
+import { timeNow } from '@/lib/tell';
 import { read } from './client';
 import { useFloor, type Line } from './floor/lines';
 import { rupees } from './slip';
@@ -67,7 +68,7 @@ export function reason(c: Call): string {
 
 export function summary({ errand, calls }: ErrandData, lines: Record<string, Line>): string {
   const booked = calls.find((c) => c.id === errand.bookedCallId);
-  if (booked) return `Booked ${rupees(booked.price!)}, ${booked.time}`;
+  if (booked) return `Booked ${rupees(booked.price!)}, ${timeNow(booked.time!, booked.agreedAt)}`;
   const yes = calls.filter(agreed).length;
   if (calls.every(over)) return yes ? `${yes} of ${calls.length} agreed` : 'No one agreed';
   const live = calls.filter((c) => c.status === 'live');

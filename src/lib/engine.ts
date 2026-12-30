@@ -1,6 +1,6 @@
-import { claimsForCustomer, lineIsSafe, nextMove, numbersIn, type Move, type Position } from './bargain.ts';
+import { claimsForCustomer, heardPrice, lineIsSafe, nextMove, numbersIn, spelledIn, type Move, type Position } from './bargain.ts';
 import { isLang, LANGUAGES, type Lang } from './languages.ts';
-import { readsSameNumbers } from './tell.ts';
+import { readsSameNumbers, timeNow } from './tell.ts';
 import { distinct } from './quote.ts';
 import { chat, chatJson, decide, speak, toEnglish, toSpoken, type Message } from './sarvam.ts';
 import type { Call, Errand, Message as Said } from './store.ts';
@@ -63,12 +63,13 @@ export async function openCall(call: Call, task: Task): Promise<Spoken> {
   );
 }
 
-async function readShop(call: Call, reply: string): Promise<Position> {
+async function readShop(call: Call, reply: string, english: Promise<string>): Promise<Position> {
   const said = call.turns.map((t) => `${t.who === 'shop' ? 'SHOP' : 'CALLER'}: ${t.text}`).join('\n');
   const asked = call.turns.findLast((t) => t.who === 'caller')?.text ?? '';
-  const [j, sure] = await Promise.all([
+  const [en, j, sure] = await Promise.all([
+    english,
     chatJson(
-      `Phone call transcript:\n${said}\n\nGive the SHOP's position after its LAST message. Answer only JSON: {"price": total rupees the shop now asks or accepts, or null if unclear, "firm": true only for a definite yes to doing the job, not maybe or "we'll see", "time": the specific time the shop agreed to, written in English like "tomorrow 10 AM", or null, "hedged": true only if the SHOP's LAST message puts off committing, like maybe, we will see, will try, cannot say or call later; false for a clear yes, a clear no or a price it insists on, "refused": true only if the shop will not do this job at all or it is a wrong number}`,
+      `Phone call transcript:\n${said}\n\nGive the SHOP's position after its LAST message. Answer only JSON: {"price": total rupees the shop now asks or accepts, or null if unclear. For a range like "500 to 600" it is the higher figure. A part or charge that is needed as well is added in, "firm": true only for a definite yes to doing the job, not maybe or "we'll see", "time": the specific time the shop agreed to, written in English like "tomorrow 10 AM", or null, "hedged": true only if the SHOP's LAST message puts off committing, like maybe, we will see, will try, cannot say or call later; false for a clear yes, a clear no or a price it insists on, "refused": true only if the shop will not do this job at all or it is a wrong number}`,
     ),
     decide(
       `Caller: ${asked}\nShop: ${reply}`,
@@ -79,13 +80,17 @@ async function readShop(call: Call, reply: string): Promise<Position> {
   ]);
   call.sure = sure;
   const price = Number(j.price);
-  // A price counts only if someone in this call said it.
-  const heard = new Set(call.turns.flatMap((t) => numbersIn(t.text)));
+  // A price counts only if someone in this call said it, in figures or in words.
+  const amounts = (t: { text: string; en: string }) => [...numbersIn(t.text), ...numbersIn(t.en), ...spelledIn(t.en)];
+  const turns = [...call.turns.slice(0, -1), { who: 'shop', text: reply, en }];
+  const named = j.price !== null && Number.isFinite(price) && price > 0;
+  const heard = named ? heardPrice(price, en, turns.flatMap(amounts), turns.filter((t) => t.who === 'shop').flatMap(amounts)) : null;
   const lastAsk = call.bids.findLast((b) => b.by === 'shop')?.price ?? 0;
   const offered = call.bids.findLast((b) => b.by === 'us')?.price ?? 0;
   return {
     // "Not even for 800" names no new price, so the shop's last ask above our offer still stands.
-    price: j.price !== null && Number.isFinite(price) && heard.has(price) ? price : lastAsk > offered ? lastAsk : null,
+    price: heard ?? (lastAsk > offered ? lastAsk : null),
+    unheard: named && heard === null,
     firm: j.firm === true && sure >= FIRM_AT,
     time: typeof j.time === 'string' && j.time.trim() ? j.time.trim().slice(0, 60) : null,
     refused: j.refused === true,
@@ -167,18 +172,14 @@ export async function askAbout(errand: Errand, calls: Call[], chatSoFar: Said[],
 
 /** One full turn: read the shop's reply, let code choose the move, voice it. */
 export async function hearShop(call: Call, task: Task, reply: string): Promise<Spoken> {
-  const [en, pos] = await Promise.all([
-    toEnglish(reply, LANGUAGES[call.lang].code).catch(() => reply),
-    (async () => {
-      call.turns.push({ who: 'shop', text: reply, en: reply });
-      return readShop(call, reply);
-    })(),
-  ]);
+  const english = toEnglish(reply, LANGUAGES[call.lang].code).catch(() => reply);
+  call.turns.push({ who: 'shop', text: reply, en: reply });
+  const [en, pos] = await Promise.all([english, readShop(call, reply, english)]);
   call.turns[call.turns.length - 1].en = en;
   if (pos.price !== null && call.bids.findLast((b) => b.by === 'shop')?.price !== pos.price) call.bids.push({ by: 'shop', price: pos.price });
 
   let move = nextMove(task.limit, call.step, call.pins, pos, call.turns.filter((t) => t.who === 'shop').length === 1);
-  if (move.kind !== 'close' && call.turns.length >= MAX_TURNS)
+  if ((move.kind === 'price' && call.askedPrice) || (move.kind !== 'close' && call.turns.length >= MAX_TURNS))
     move = { kind: 'close', outcome: 'not_firm', price: pos.price, time: null };
 
   if (move.kind === 'close') {
@@ -187,6 +188,10 @@ export async function hearShop(call: Call, task: Task, reply: string): Promise<S
     const [line, notes] = await Promise.all([fixedLine(closingLine(move), call), shopNotes(call).catch(() => [])]);
     call.notes = notes;
     return say(call, line);
+  }
+  if (move.kind === 'price') {
+    call.askedPrice = true;
+    return say(call, await fixedLine('Sorry, please tell me the price once more. How many rupees in total?', call));
   }
   if (move.kind === 'time') return say(call, await fixedLine('What is the earliest time you can come?', call));
   if (move.kind === 'offer') {
@@ -201,12 +206,12 @@ export async function hearShop(call: Call, task: Task, reply: string): Promise<S
 }
 
 export async function confirmLine(call: Call): Promise<Spoken> {
-  return say(call, await fixedLine(`Good news. The customer has confirmed: ${call.price} rupees, ${call.time}. Thank you, see you then.`, call));
+  return say(call, await fixedLine(`Good news. The customer has confirmed: ${call.price} rupees, ${timeNow(call.time!, call.agreedAt)}. Thank you, see you then.`, call));
 }
 
 const PERSONAS = [
   (limit: number) => `Ask ${round(limit * 1.25)} rupees first, and in your first answer also say one exact time you can come. You accept ${round(limit * 0.9)} or more if they bargain. When you agree, say a clear yes with the price and one exact time, and in the same sentence mention one useful thing about this job, such as a part that costs extra or a guarantee, without any number.`,
-  (limit: number) => `Your price is ${round(limit * 1.4)} rupees. You never go below ${round(limit * 1.2)}. You are busy but can give an exact time, and you say it with your price in your first answer. Say once why your work costs more, without any number.`,
+  (limit: number) => `Your price is ${round(limit * 1.4)} rupees. You never go below ${round(limit * 1.2)}. You are busy but can give an exact time, and you say it with your price in your first answer. Once you have named a lower price, never go back up. Say once why your work costs more, without any number.`,
   (limit: number) => `You are too polite to refuse. Never give a definite yes, never fix a time. Say you will see, maybe it will happen, call again tomorrow, roughly ${round(limit * 0.9)} or ${round(limit)}, and name no other price.`,
 ];
 const round = (n: number) => Math.round(n / 10) * 10;

@@ -5,12 +5,15 @@ export type Position = {
   refused: boolean;
   /** The last reply put off committing: maybe, we will see, call later. */
   hedged: boolean;
+  /** The shop named a price that could not be made out for certain. */
+  unheard?: boolean;
 };
 
 export type Outcome = 'quote' | 'over_limit' | 'not_firm' | 'refused';
 
 export type Move =
   | { kind: 'time' }
+  | { kind: 'price' }
   | { kind: 'offer'; price: number; step: number }
   | { kind: 'pin'; price: number }
   | { kind: 'close'; outcome: Outcome; price: number | null; time: string | null };
@@ -29,6 +32,8 @@ export function offers(limit: number): number[] {
  */
 export function nextMove(limit: number, step: number, pins: number, pos: Position, first: boolean): Move {
   if (pos.refused) return { kind: 'close', outcome: 'refused', price: null, time: null };
+  // Never answer a price we did not catch: our next offer could be above it.
+  if (pos.unheard) return { kind: 'price' };
   // The slot comes before the price. Only the first reply can get this, so it is asked once.
   if (first && !pos.time) return { kind: 'time' };
   const ladder = offers(limit);
@@ -58,6 +63,44 @@ export function plainDigits(text: string): string {
 }
 
 export const numbersIn = (text: string): number[] => (plainDigits(text).match(/\d+/g) ?? []).map(Number);
+
+const WORDS = 'one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen'.split(' ');
+const TENS = 'twenty thirty forty fifty sixty seventy eighty ninety'.split(' ');
+
+/** Amounts an English line spells out, such as 750 for "seven hundred and fifty". */
+export function spelledIn(en: string): number[] {
+  const out: number[] = [];
+  let total = 0;
+  let part = 0;
+  const end = () => {
+    if (total + part) out.push(total + part);
+    total = part = 0;
+  };
+  for (const w of en.toLowerCase().match(/[a-z]+|[^a-z\s-]/g) ?? []) {
+    if (WORDS.includes(w)) part += WORDS.indexOf(w) + 1;
+    else if (TENS.includes(w)) part += TENS.indexOf(w) * 10 + 20;
+    else if (w === 'half' && part) part += 0.5;
+    else if (w === 'hundred') part = (part || 1) * 100;
+    else if (w === 'thousand') {
+      total += (part || 1) * 1000;
+      part = 0;
+    } else if (w !== 'and' && w !== 'a') end();
+  }
+  end();
+  return out;
+}
+
+/**
+ * The price the model read, checked against what was said. Of a range it is the top.
+ * Null when nobody said it and it is not two of the shop's amounts added up.
+ */
+export function heardPrice(price: number, lastEn: string, said: number[], shopSaid: number[]): number | null {
+  for (const [, low, high] of plainDigits(lastEn).matchAll(/(\d{2,})\s*(?:-|–|to|or)\s*(\d{2,})/g))
+    if (Number(low) === price && Number(high) > price) return Number(high);
+  if (said.includes(price)) return price;
+  const amounts = [...new Set(shopSaid.filter((n) => n >= 32))];
+  return amounts.some((a, i) => amounts.slice(i + 1).some((b) => a + b === price)) ? price : null;
+}
 
 const BUDGET_WORDS =
   /budget|limit|maximum|अधिकतम|ज़्यादा से ज़्यादा|जास्तीत जास्त|সর্বোচ্চ|அதிகபட்ச|గరిష్ట|പരമാവധി|વધુમાં વધુ|ਵੱਧ ਤੋਂ ਵੱਧ|ସର୍ବାଧିକ|बजट|लिमिट|सीमा|मर्यादा|বাজেট|সীমা|பட்ஜெட்|வரம்பு|బడ్జెట్|పరిమితి|ಬಜೆಟ್|ಮಿತಿ|ಗರಿಷ್ಠ|ബജറ്റ്|പരിധി|બજેટ|મર્યાદા|ਬਜਟ|ਸੀਮਾ|ବଜେଟ|ସୀମା/i;

@@ -3,6 +3,22 @@ import { CUSTOMER_TEXT } from './customer-text.ts';
 import type { Lang } from './languages.ts';
 import type { Call } from './store.ts';
 
+/** The day in India, counted from 1970. */
+export const indiaDay = (at: number) => Math.floor((at + 19_800_000) / 86_400_000);
+const dayName = (day: number) => new Intl.DateTimeFormat('en-IN', { day: 'numeric', month: 'long', timeZone: 'UTC' }).format(day * 86_400_000);
+
+const TODAY = /\b(today|tonight|this (?=morning|afternoon|evening))/i;
+const dayOffset = (t: string) => (/day after tomorrow/i.test(t) ? 2 : /tomorrow/i.test(t) ? 1 : TODAY.test(t) ? 0 : null);
+
+/** The agreed time as it reads now: "tomorrow 10 AM" becomes "31 December 10 AM" once the day of the call is over. */
+export function timeNow(time: string, agreedAt: number | undefined, now = Date.now()): string {
+  if (!agreedAt || indiaDay(agreedAt) === indiaDay(now)) return time;
+  const offset = dayOffset(time);
+  if (offset === null) return `${time}, agreed on ${dayName(indiaDay(agreedAt))}`;
+  const date = dayName(indiaDay(agreedAt) + offset);
+  return time.replace(offset === 2 ? /(the )?day after tomorrow/i : offset === 1 ? /tomorrow/i : TODAY, (w) => (/^this/i.test(w) ? `${date} ` : date));
+}
+
 /**
  * Minutes from midnight of the day the shop was called, such as 2040 for "tomorrow 10 AM".
  * Null unless the words pin one moment, so "earliest" is never guessed.
@@ -10,7 +26,7 @@ import type { Call } from './store.ts';
 export function whenMinutes(time: string): number | null {
   const t = time.toLowerCase();
   if (/\b(after|before|by|or|between)\b|\d\s*(-|to|and)\s*\d|(mon|tues|wednes|thurs|fri|satur|sun)day|next week/.test(t)) return null;
-  const day = /day after tomorrow/.test(t) ? 2 : /tomorrow/.test(t) ? 1 : /today|tonight|this (morning|afternoon|evening)/.test(t) ? 0 : null;
+  const day = dayOffset(t);
   const clock = [...t.matchAll(/(\d{1,2})(?::(\d\d))?/g)];
   if (day === null || clock.length !== 1) return null;
   const hour = Number(clock[0][1]);
@@ -23,9 +39,15 @@ export function whenMinutes(time: string): number | null {
 type Quote = Call & { price: number; time: string };
 const quotesIn = (calls: Call[]) => calls.filter((c): c is Quote => c.outcome === 'quote' && c.price !== null && c.time !== null);
 
+/** Two calls may be made on different days, so "today" and "tomorrow" count from the day of the call. */
+const momentOf = (c: Quote) => {
+  const m = whenMinutes(c.time);
+  return m === null ? null : m + indiaDay(c.agreedAt ?? Date.now()) * 1440;
+};
+
 /** The booked shop, or else the cheapest yes, earliest first among equal prices. */
 function pickOf(calls: Call[], bookedCallId: string | null): Quote | undefined {
-  const at = (c: Quote) => whenMinutes(c.time) ?? Infinity;
+  const at = (c: Quote) => momentOf(c) ?? Infinity;
   const quotes = quotesIn(calls).sort((a, b) => a.price - b.price || (at(a) < at(b) ? -1 : at(a) > at(b) ? 1 : 0));
   return quotes.find((c) => c.id === bookedCallId) ?? quotes[0];
 }
@@ -34,20 +56,21 @@ function pickOf(calls: Call[], bookedCallId: string | null): Quote | undefined {
 export function tellFacts(calls: Call[], bookedCallId: string | null): string[] {
   const quotes = quotesIn(calls);
   const pick = pickOf(calls, bookedCallId);
+  const time = (c: Quote) => timeNow(c.time, c.agreedAt);
   if (!pick) {
     const dear = calls.filter((c) => c.outcome === 'over_limit' && c.price !== null).sort((a, b) => a.price! - b.price!)[0];
     return ['No shop agreed this time.', ...(dear ? [`The lowest price asked was ${dear.price} rupees, by ${dear.shop}.`] : [])];
   }
-  if (pick.id === bookedCallId) return [`You booked ${pick.shop}.`, `They will come ${pick.time}. It will cost ${pick.price} rupees.`];
+  if (pick.id === bookedCallId) return [`You booked ${pick.shop}.`, `They will come ${time(pick)}. It will cost ${pick.price} rupees.`];
   if (quotes.length === 1)
-    return [`Only ${pick.shop} agreed.`, `They can come ${pick.time}. It will cost ${pick.price} rupees.`];
-  const timed = quotes.every((c) => whenMinutes(c.time) !== null);
-  const first = timed ? [...quotes].sort((a, b) => whenMinutes(a.time)! - whenMinutes(b.time)! || a.price - b.price)[0] : null;
-  if (first?.id === pick.id) return ['More than one shop agreed.', `${pick.shop} can come first, ${pick.time}, and is also the cheapest, at ${pick.price} rupees.`];
+    return [`Only ${pick.shop} agreed.`, `They can come ${time(pick)}. It will cost ${pick.price} rupees.`];
+  const timed = quotes.every((c) => momentOf(c) !== null);
+  const first = timed ? [...quotes].sort((a, b) => momentOf(a)! - momentOf(b)! || a.price - b.price)[0] : null;
+  if (first?.id === pick.id) return ['More than one shop agreed.', `${pick.shop} can come first, ${time(pick)}, and is also the cheapest, at ${pick.price} rupees.`];
   const other = first ?? quotes.filter((c) => c.id !== pick.id).sort((a, b) => a.price - b.price)[0];
   return [
-    first ? `${other.shop} can come first, ${other.time}, for ${other.price} rupees.` : `${other.shop} agreed at ${other.price} rupees, coming ${other.time}.`,
-    `${pick.shop} is the cheapest, at ${pick.price} rupees, coming ${pick.time}.`,
+    first ? `${other.shop} can come first, ${time(other)}, for ${other.price} rupees.` : `${other.shop} agreed at ${other.price} rupees, coming ${time(other)}.`,
+    `${pick.shop} is the cheapest, at ${pick.price} rupees, coming ${time(pick)}.`,
   ];
 }
 
@@ -82,6 +105,6 @@ export async function tellText(calls: Call[], bookedCallId: string | null, lang:
   if (lines.every((l) => l !== null)) return lines.join(' ').replace(/\bRs\.?\s?(\d[\d,]*)/g, `$1 ${t.rupees}`).replace(/\brupees\b/gi, t.rupees);
   const pick = pickOf(calls, bookedCallId);
   if (!pick) return t.noneAgreed;
-  const time = await checked(pick.time);
+  const time = await checked(timeNow(pick.time, pick.agreedAt));
   return `${pick.id === bookedCallId ? t.booked : t.cheapest}: ${pick.shop}, ${pick.price} ${t.rupees}.${time ? ` ${time}.` : ''}`;
 }

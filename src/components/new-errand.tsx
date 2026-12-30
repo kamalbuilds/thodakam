@@ -8,7 +8,7 @@ import { Composer } from './composer';
 import { COPIES } from './slip';
 
 type Draft = { said: string; job: string; when: string; limit: number | null; lang: Lang; jobRead: string; whenRead: string };
-type Card = { job: string; when: string; limit: string; lang: Lang; read: { lang: Lang; job: string; when: string } | null };
+type Card = { job: string; when: string; limit: string; heard: number | null; lang: Lang; read: { lang: Lang; job: string; when: string } | null };
 type Shop = { name: string; lang: Lang };
 const EXAMPLES: { text: string; lang: Lang; caption: 'ex1' | 'ex2' | 'ex3'; shops: Shop[] }[] = [
   {
@@ -89,7 +89,9 @@ export function NewErrand() {
       setDraft({
         job: d.job,
         when: d.when,
-        limit: d.limit ? String(d.limit) : (draft?.limit ?? ''),
+        // A limit typed into the card stays until a different one is said.
+        limit: d.limit && d.limit !== draft?.heard ? String(d.limit) : (draft?.limit ?? ''),
+        heard: d.limit ?? draft?.heard ?? null,
         lang: draft?.lang ?? (example ? lang : d.lang),
         read: readIn !== 'en' && d.jobRead && d.whenRead ? { lang: readIn, job: d.jobRead, when: d.whenRead } : null,
       });

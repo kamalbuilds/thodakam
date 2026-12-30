@@ -4,7 +4,7 @@ import { numbersIn } from './bargain.ts';
 import { CUSTOMER_TEXT, guessLang } from './customer-text.ts';
 import { LANGUAGES } from './languages.ts';
 import type { Call } from './store.ts';
-import { readsSameNumbers, tellFacts, tellText, whenMinutes } from './tell.ts';
+import { readsSameNumbers, tellFacts, tellText, timeNow, whenMinutes } from './tell.ts';
 
 const call = (id: string, c: Partial<Call>): Call => ({
   id, errandId: 'e', shop: id, lang: 'hi', practice: false, slot: 0, status: 'done', step: 0, pins: 0, turns: [], bids: [],
@@ -18,6 +18,19 @@ test('one moment is read, anything vague is not', () => {
   assert.equal(whenMinutes('today 12 PM'), 720);
   for (const vague of ['tomorrow', '10 AM', 'tomorrow 10', 'tomorrow between 10 and 11 AM', 'today after 4 PM', 'Saturday 10 AM'])
     assert.equal(whenMinutes(vague), null, vague);
+});
+
+test('a time is dated once the day of the call is over', () => {
+  const mon = Date.parse('2026-12-30T17:00:00+05:30');
+  const tue = mon + 86_400_000;
+  assert.equal(timeNow('tomorrow 10 AM', mon, mon), 'tomorrow 10 AM');
+  assert.equal(timeNow('tomorrow 10 AM', mon, tue), '31 December 10 AM');
+  assert.equal(timeNow('the day after tomorrow, 9 AM', mon, tue), '1 January, 9 AM');
+  assert.equal(timeNow('this evening 5 PM', mon, tue), '30 December evening 5 PM');
+  assert.equal(timeNow('10 AM', mon, tue), '10 AM, agreed on 30 December');
+  // Late evening in India is still the same day there, whatever the server's clock says.
+  assert.equal(timeNow('tomorrow 10 AM', Date.parse('2026-12-30T00:30:00+05:30'), mon), 'tomorrow 10 AM');
+  assert.match(tellFacts([call('Mon', { price: 700, agreedAt: mon }), call('Tue', { price: 600, time: 'today 5 PM', agreedAt: tue })], null)[0], /^Mon can come first/);
 });
 
 test('earliest and cheapest are named from the records', () => {
