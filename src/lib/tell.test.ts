@@ -4,7 +4,7 @@ import { numbersIn } from './bargain.ts';
 import { CUSTOMER_TEXT, guessLang } from './customer-text.ts';
 import { LANGUAGES } from './languages.ts';
 import type { Call } from './store.ts';
-import { tellFacts, tellText, whenMinutes } from './tell.ts';
+import { readsSameNumbers, tellFacts, tellText, whenMinutes } from './tell.ts';
 
 const call = (id: string, c: Partial<Call>): Call => ({
   id, errandId: 'e', shop: id, lang: 'hi', practice: false, slot: 0, status: 'done', step: 0, pins: 0, turns: [], bids: [],
@@ -33,7 +33,7 @@ test('a time that cannot be compared is never called first', () => {
 test('no quote is never turned into one, and a booking is reported', () => {
   const none = [call('A', { outcome: 'over_limit', price: 900, time: null }), call('B', { status: 'declined', outcome: null, price: null, time: null })];
   assert.deepEqual(tellFacts(none, null), ['No shop agreed this time.', 'The lowest price asked was 900 rupees, by A.']);
-  assert.deepEqual(tellFacts(two, 'Early'), ['You booked Early.', 'They will come today 6 PM, for 700 rupees.']);
+  assert.deepEqual(tellFacts(two, 'Early'), ['You booked Early.', 'They will come today 6 PM. The price is 700 rupees.']);
 });
 
 test('a faithful translation is kept, native digits included', async () => {
@@ -46,13 +46,28 @@ test('a translation that changes, drops or moves a number is thrown away', async
     (en) => en.replace('700', '70'),
     (en) => en.replace('600 rupees', 'little money'),
     (en) => en.replace(/700|600/, (n) => (n === '700' ? '600' : '700')),
-    () => { throw new Error('rate limit'); },
   ];
   for (const lie of lies) {
     const text = await tellText(two, null, 'ta', async (en) => lie(en));
     assert.ok(text.startsWith(`${CUSTOMER_TEXT.ta.cheapest}: Cheap, 600 ${CUSTOMER_TEXT.ta.rupees}.`), text);
     assert.ok(!text.includes('70'), text);
   }
+});
+
+test('a failed translation request is an error, not an answer', async () => {
+  await assert.rejects(tellText(two, null, 'ta', async () => { throw new Error('rate limit'); }), /rate limit/);
+});
+
+test('"rupees" is said in the customer\'s script', async () => {
+  assert.doesNotMatch(await tellText(two, null, 'hi', async (en) => en), /rupees/);
+});
+
+test('a read-back may spell a count either way but never changes an amount', () => {
+  const en = 'deliver two 20 litre water cans';
+  assert.ok(readsSameNumbers(en, '2 cans, 20 litre'));
+  assert.ok(readsSameNumbers(en, 'दो कैन, 20 लीटर'));
+  assert.ok(!readsSameNumbers(en, '3 cans, 20 litre'));
+  assert.ok(!readsSameNumbers(en, 'दो कैन पानी'));
 });
 
 test('every language has every string, with the same numbers as English', () => {

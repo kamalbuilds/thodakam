@@ -160,7 +160,7 @@ export function NewErrand() {
     <div lang={code} className="mx-auto flex min-h-[calc(100dvh-56px)] max-w-3xl flex-col px-5 lg:min-h-dvh">
       <div className="flex-1 py-8">
         <ol className="space-y-2">
-          {said.map((s, i) => <li key={i} lang={draft ? LANGUAGES[draft.lang].code : undefined} className="mine">{s}</li>)}
+          {said.map((s, i) => <li key={i} lang="" className="mine">{s}</li>)}
         </ol>
         <p role="status" className="mt-7 text-xl font-semibold">
           {busy === 'draft' ? t.working : draft && !draft.limit ? t.needLimit : draft ? t.check : ''}

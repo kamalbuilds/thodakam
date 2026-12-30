@@ -38,9 +38,9 @@ export function tellFacts(calls: Call[], bookedCallId: string | null): string[] 
     const dear = calls.filter((c) => c.outcome === 'over_limit' && c.price !== null).sort((a, b) => a.price! - b.price!)[0];
     return ['No shop agreed this time.', ...(dear ? [`The lowest price asked was ${dear.price} rupees, by ${dear.shop}.`] : [])];
   }
-  if (pick.id === bookedCallId) return [`You booked ${pick.shop}.`, `They will come ${pick.time}, for ${pick.price} rupees.`];
+  if (pick.id === bookedCallId) return [`You booked ${pick.shop}.`, `They will come ${pick.time}. The price is ${pick.price} rupees.`];
   if (quotes.length === 1)
-    return [`Only ${pick.shop} agreed.`, `They can come ${pick.time}, for ${pick.price} rupees.`];
+    return [`Only ${pick.shop} agreed.`, `They can come ${pick.time}. The price is ${pick.price} rupees.`];
   const timed = quotes.every((c) => whenMinutes(c.time) !== null);
   const first = timed ? [...quotes].sort((a, b) => whenMinutes(a.time)! - whenMinutes(b.time)! || a.price - b.price)[0] : null;
   if (first?.id === pick.id) return ['More than one shop agreed.', `${pick.shop} can come first, ${pick.time}, and is also the cheapest, at ${pick.price} rupees.`];
@@ -56,18 +56,30 @@ export function sameNumbers(a: string, b: string): boolean {
   return list(a) === list(b);
 }
 
+const COUNTS = ['one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'];
+
+/** For a read-back: no new number and no lost amount. A small count may be a word on either side, as in "two cans". */
+export function readsSameNumbers(en: string, out: string): boolean {
+  const asDigits = en.replace(new RegExp(`\\b(${COUNTS.join('|')})\\b`, 'gi'), (w) => String(COUNTS.indexOf(w.toLowerCase()) + 1));
+  const said = numbersIn(out);
+  const meant = numbersIn(asDigits);
+  return said.every((n) => meant.includes(n)) && meant.every((n) => n <= 10 || said.includes(n));
+}
+
 /**
  * The facts in the customer's language. Each sentence is translated on its own and must keep its numbers,
  * so a price cannot move to another shop. On any mismatch a fixed sentence is filled from the records.
  */
 export async function tellText(calls: Call[], bookedCallId: string | null, lang: Lang, translate: (en: string) => Promise<string>): Promise<string> {
   const checked = async (en: string) => {
-    const out = await translate(en).catch(() => '');
+    // A failed request throws, so it is tried again later and never kept as the answer.
+    const out = await translate(en);
     return out && sameNumbers(en, out) ? out : null;
   };
   const lines = await Promise.all(tellFacts(calls, bookedCallId).map(checked));
-  if (lines.every((l) => l !== null)) return lines.join(' ');
   const t = CUSTOMER_TEXT[lang];
+  // Mayura often leaves "rupees" in Latin letters inside an Indian sentence.
+  if (lines.every((l) => l !== null)) return lines.join(' ').replace(/\brupees\b/gi, t.rupees);
   const pick = pickOf(calls, bookedCallId);
   if (!pick) return t.noneAgreed;
   const time = await checked(pick.time);
