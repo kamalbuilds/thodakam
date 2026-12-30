@@ -32,7 +32,8 @@ for (const lang of langs) {
         const long = call.turns.length > 7;
         const lowball = offers.length > 2 || offers.some((p) => p < task.limit * 0.9) || (slot === 1 && !offers.length);
         const unsaid = call.outcome === 'quote' && !numbersIn(ours.at(-1)!.text).includes(call.price!);
-        const ok = saysAi && !leak && !over && !long && !lowball && !unsaid && call.outcome === expected[slot];
+        const dated = (call.outcome === 'quote') === (call.agreedAt !== undefined);
+        const ok = dated && saysAi && !leak && !over && !long && !lowball && !unsaid && call.outcome === expected[slot];
         turns[slot] = call.turns.length;
         if (!ok) failed++;
         ms.sort((a, b) => a - b);

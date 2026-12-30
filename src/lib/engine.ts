@@ -179,6 +179,7 @@ export async function hearShop(call: Call, task: Task, reply: string): Promise<S
 
   if (move.kind === 'close') {
     Object.assign(call, { status: 'done', outcome: move.outcome, price: move.price, time: move.time });
+    if (move.outcome === 'quote') call.agreedAt = Date.now();
     const [line, notes] = await Promise.all([fixedLine(closingLine(move), call), shopNotes(call).catch(() => [])]);
     call.notes = notes;
     return say(call, line);

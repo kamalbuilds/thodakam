@@ -47,8 +47,6 @@ const g = globalThis as unknown as { __mem?: Map<string, unknown> };
 const mem = (g.__mem ??= new Map());
 
 export async function put(key: string, value: object): Promise<void> {
-  // The first save of a firm quote is the moment it was agreed.
-  if ('outcome' in value && value.outcome === 'quote') (value as Call).agreedAt ??= Date.now();
   if (redis) await redis.set(key, value, { ex: MONTH });
   else mem.set(key, structuredClone(value));
 }

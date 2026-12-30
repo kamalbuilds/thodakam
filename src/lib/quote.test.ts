@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { againPath, faithful, paperNotes, parseCheck, reminder, tally, verdict, verdictLine } from './quote.ts';
-import { get, put, type Call, type Errand, type ErrandData } from './store.ts';
+import { type Call, type Errand, type ErrandData } from './store.ts';
 
 const call = (p: Partial<Call>): Call => ({ id: 'c', errandId: 'e', shop: 'Sharma AC', lang: 'hi', practice: false, slot: 0, status: 'done', step: 0, pins: 0, turns: [], bids: [], outcome: 'quote', price: 650, time: 'tomorrow 10 AM', booked: false, ...p });
 const errand = (p: Partial<Errand>): Errand => ({ id: 'e', job: 'repair an AC', when: 'tomorrow', limit: 800, callIds: ['c'], bookedCallId: 'c', ...p });
@@ -55,14 +55,4 @@ test('the reminder lands on a real day and its lines stay within 75 bytes', () =
   assert.ok(ics.split('\r\n').every((l) => Buffer.byteLength(l) <= 75));
   assert.ok(ics.replaceAll('\r\n ', '').includes(`URL:${link}`));
   assert.ok(ics.replaceAll('\r\n ', '').includes('again\\, for the AC\\; yearly'));
-});
-
-test('the day a quote was agreed is stamped once and kept', async () => {
-  await put('call:stamp', call({ id: 'stamp' }));
-  const first = (await get<Call>('call:stamp'))!;
-  assert.ok(first.agreedAt! > 0);
-  await put('call:stamp', { ...first, agreedAt: 5 });
-  assert.equal((await get<Call>('call:stamp'))!.agreedAt, 5);
-  await put('call:open', call({ id: 'open', outcome: null, status: 'live' }));
-  assert.equal((await get<Call>('call:open'))!.agreedAt, undefined);
 });
