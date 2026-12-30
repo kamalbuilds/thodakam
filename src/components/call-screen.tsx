@@ -136,6 +136,12 @@ export function CallScreen({ id }: { id: string }) {
             {view.outcome === 'quote' && <p className="font-hand text-[44px] leading-tight">{rupees(view.price!)}</p>}
             {view.outcome === 'quote' && <p className="text-xl">{view.time}</p>}
             <p className="mt-6 text-xl">{view.outcome !== 'quote' ? t.ended : view.booked ? t.booked : view.taken ? t.taken : t.waiting}</p>
+            {view.outcome === 'quote' && (
+              <div className="mt-8 grid gap-3">
+                <a className="btn min-h-14 bg-white text-lg text-ink" href={`https://wa.me/?text=${encodeURIComponent(`${t.qTitle}: ${view.shop}, ${rupees(view.price!)}\n${location.origin}/q/${view.id}`)}`} target="_blank" rel="noreferrer">{t.qShare}</a>
+                <a className="btn min-h-14 border-[1.5px] border-white text-lg" href={`/q/${view.id}`} target="_blank" rel="noreferrer">{t.qOpen}</a>
+              </div>
+            )}
           </div>
         )}
         {error && <p role="alert" className="mt-5 rounded-ui bg-white p-3 font-semibold text-serial">{error}</p>}

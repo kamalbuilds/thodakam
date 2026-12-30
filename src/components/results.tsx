@@ -2,7 +2,9 @@
 import Link from 'next/link';
 import type { Call, Errand } from '@/lib/store';
 import { agreed, over, reason, upper, useHistory } from './history';
+import { Kept } from './kept';
 import { rupees } from './slip';
+import { tally } from '@/lib/quote';
 
 type Row = { errand: Errand; call: Call };
 const day = (e: Errand) => (e.at ? `. Called ${new Date(e.at).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}` : '');
@@ -49,7 +51,8 @@ function Rows({ title, rows, empty }: { title: string; rows: Row[]; empty: strin
 }
 
 export function Results() {
-  const { errands } = useHistory();
+  const { errands, load } = useHistory();
+  const held = tally(errands ?? []);
   const rows: Row[] = (errands ?? []).flatMap(({ errand, calls }) => calls.map((call) => ({ errand, call })));
   const done = rows.filter((r) => over(r.call));
   const yes = done.filter((r) => agreed(r.call));
@@ -84,14 +87,21 @@ export function Results() {
       {booked.length > 0 && (
         <section className="mt-10">
           <h2 className="text-xl font-semibold">Who is coming</h2>
-          <ul className="mt-3 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+          <p className="mt-1 text-soft">
+            {held.of
+              ? `${held.kept} of ${held.of} booked ${held.of === 1 ? 'shop' : 'shops'} came and kept their price.`
+              : 'After the job, say if the shop came and kept its price.'}
+            {booked.some((r) => r.call.practice) ? ' Practice bookings are not counted.' : ''}
+          </p>
+          <ul className="mt-3 grid items-start gap-5 sm:grid-cols-2 lg:grid-cols-3">
             {booked.map(({ errand, call }) => (
-              <li key={call.id}>
+              <li key={call.id} className="grid gap-3">
                 <Link href={`/e/${errand.id}`} className="slip lift block" style={{ '--copy': 'var(--color-copy-3)' } as React.CSSProperties}>
                   <span className="block font-hand text-[26px] leading-tight">{upper(call.time!)}</span>
                   <span className="mt-1 block font-semibold">{call.shop}, {rupees(call.price!)}</span>
                   <span className="block text-sm text-soft">{upper(errand.job)}{day(errand)}{call.practice ? '. Practice' : ''}</span>
                 </Link>
+                <Kept errand={errand} call={call} onSaved={() => void load(errand.id).catch(() => {})} />
               </li>
             ))}
           </ul>

@@ -1,7 +1,7 @@
 import type { Lang } from './languages.ts';
 
 /** Everything the shopkeeper's screen says, in the shopkeeper's language. */
-export const SHOP_TEXT: Record<Lang, Record<'incoming' | 'answer' | 'decline' | 'speaking' | 'yourTurn' | 'wait' | 'type' | 'send' | 'again' | 'mic' | 'privacy' | 'waiting' | 'booked' | 'taken' | 'ended', string>> = {
+export const SHOP_TEXT: Record<Lang, Record<'incoming' | 'answer' | 'decline' | 'speaking' | 'yourTurn' | 'wait' | 'type' | 'send' | 'again' | 'mic' | 'privacy' | 'waiting' | 'booked' | 'taken' | 'ended' | 'qShare' | 'qOpen' | 'qTitle' | 'qJob' | 'qPrice' | 'qTime' | 'qDate' | 'qExtra' | 'qBooked' | 'qNotBooked' | 'qPractice', string>> = {
   "en": {
     "incoming": "An AI assistant is calling you on behalf of a customer",
     "answer": "Answer",
@@ -17,7 +17,18 @@ export const SHOP_TEXT: Record<Lang, Record<'incoming' | 'answer' | 'decline' | 
     "waiting": "Your price was sent. Please wait for the customer to confirm.",
     "booked": "The customer has confirmed. Please come at the agreed time.",
     "taken": "The customer chose another shop this time. Thank you.",
-    "ended": "The call has ended. Thank you."
+    "ended": "The call has ended. Thank you.",
+    "qShare": "Share this quote on WhatsApp",
+    "qOpen": "Open the written quote",
+    "qTitle": "Written quote",
+    "qJob": "Job",
+    "qPrice": "Price",
+    "qTime": "Time",
+    "qDate": "Agreed on",
+    "qExtra": "The shop also said",
+    "qBooked": "The customer has booked this",
+    "qNotBooked": "The customer has not booked this yet",
+    "qPractice": "Practice call. AI played the shop."
   },
   "hi": {
     "incoming": "एक ग्राहक की तरफ़ से AI असिस्टेंट का कॉल",
@@ -34,7 +45,18 @@ export const SHOP_TEXT: Record<Lang, Record<'incoming' | 'answer' | 'decline' | 
     "waiting": "आपकी कीमत भेज दी गई है। कृपया ग्राहक के पक्का करने का इंतज़ार करें।",
     "booked": "ग्राहक ने पक्का कर दिया है। कृपया तय समय पर आएं।",
     "taken": "ग्राहक ने इस बार किसी और दुकान को चुना। धन्यवाद।",
-    "ended": "कॉल खत्म हो गई है। धन्यवाद।"
+    "ended": "कॉल खत्म हो गई है। धन्यवाद।",
+    "qShare": "यह रेट WhatsApp पर भेजें",
+    "qOpen": "लिखा हुआ रेट खोलें",
+    "qTitle": "लिखा हुआ रेट",
+    "qJob": "काम",
+    "qPrice": "कीमत",
+    "qTime": "समय",
+    "qDate": "किस दिन तय हुआ",
+    "qExtra": "दुकान ने यह भी कहा",
+    "qBooked": "ग्राहक ने बुक कर लिया है",
+    "qNotBooked": "ग्राहक ने अभी बुक नहीं किया है",
+    "qPractice": "अभ्यास कॉल। दुकानदार की जगह AI बोला।"
   },
   "bn": {
     "incoming": "একজন গ্রাহকের পক্ষ থেকে একটি এআই সহকারী আপনাকে কল করছেন",
@@ -51,7 +73,18 @@ export const SHOP_TEXT: Record<Lang, Record<'incoming' | 'answer' | 'decline' | 
     "waiting": "আপনার দাম পাঠানো হয়েছে। গ্রাহকের নিশ্চিত করার জন্য অপেক্ষা করুন।",
     "booked": "গ্রাহক নিশ্চিত করেছেন। সম্মত সময়ে আসুন।",
     "taken": "গ্রাহক এবার অন্য দোকান বেছে নিয়েছেন। ধন্যবাদ।",
-    "ended": "কল শেষ হয়ে গেছে। ধন্যবাদ।"
+    "ended": "কল শেষ হয়ে গেছে। ধন্যবাদ।",
+    "qShare": "এই রেট WhatsApp-এ পাঠান",
+    "qOpen": "লেখা রেট খুলুন",
+    "qTitle": "লেখা রেট",
+    "qJob": "কাজ",
+    "qPrice": "দাম",
+    "qTime": "সময়",
+    "qDate": "কবে ঠিক হল",
+    "qExtra": "দোকান আরও বলেছে",
+    "qBooked": "গ্রাহক বুক করেছেন",
+    "qNotBooked": "গ্রাহক এখনও বুক করেননি",
+    "qPractice": "অনুশীলন কল। দোকানদারের জায়গায় AI কথা বলেছে।"
   },
   "ta": {
     "incoming": "ஒரு வாடிக்கையாளர் சார்பாக AI உதவியாளர் அழைக்கிறது",
@@ -68,7 +101,18 @@ export const SHOP_TEXT: Record<Lang, Record<'incoming' | 'answer' | 'decline' | 
     "waiting": "உங்கள் விலை அனுப்பப்பட்டுவிட்டது. வாடிக்கையாளர் உறுதி செய்யும் வரை தயவுசெய்து காத்திருங்கள்",
     "booked": "வாடிக்கையாளர் உறுதி செய்துவிட்டார். ஒப்புக்கொண்ட நேரத்திற்கு தயவுசெய்து வாருங்கள்",
     "taken": "இந்த முறை வாடிக்கையாளர் வேறு கடைக்கு சென்றிருக்கிறார். நன்றி",
-    "ended": "போன் கால் முடிந்துவிட்டது. நன்றி"
+    "ended": "போன் கால் முடிந்துவிட்டது. நன்றி",
+    "qShare": "இந்த ரேட்டை WhatsApp-ல் அனுப்புங்கள்",
+    "qOpen": "எழுதிய ரேட்டைத் திறங்கள்",
+    "qTitle": "எழுத்தில் ரேட்",
+    "qJob": "வேலை",
+    "qPrice": "விலை",
+    "qTime": "நேரம்",
+    "qDate": "பேசி முடித்த தேதி",
+    "qExtra": "கடை இதையும் சொன்னது",
+    "qBooked": "வாடிக்கையாளர் புக் செய்துவிட்டார்",
+    "qNotBooked": "வாடிக்கையாளர் இன்னும் புக் செய்யவில்லை",
+    "qPractice": "பயிற்சி கால். கடைக்காரராக AI பேசியது."
   },
   "te": {
     "incoming": "ఒక కస్టమర్ తరపున ఒక ఏఐ అసిస్టెంట్ మీకు కాల్ చేస్తున్నారు",
@@ -85,7 +129,18 @@ export const SHOP_TEXT: Record<Lang, Record<'incoming' | 'answer' | 'decline' | 
     "waiting": "మీ ధర పంపబడింది. కస్టమర్ నిర్ధారించే వరకు దయచేసి వేచి ఉండండి.",
     "booked": "కస్టమర్ నిర్ధారించారు. అంగీకరించిన సమయానికి దయచేసి రండి.",
     "taken": "ఈసారి కస్టమర్ వేరే షాపును ఎంచుకున్నారు. ధన్యవాదాలు.",
-    "ended": "కాల్ ముగిసింది. ధన్యవాదాలు."
+    "ended": "కాల్ ముగిసింది. ధన్యవాదాలు.",
+    "qShare": "ఈ రేటును WhatsAppలో పంపండి",
+    "qOpen": "రాసిన రేటును తెరవండి",
+    "qTitle": "రాసిన రేటు",
+    "qJob": "పని",
+    "qPrice": "ధర",
+    "qTime": "సమయం",
+    "qDate": "ఒప్పుకున్న తేదీ",
+    "qExtra": "షాపు ఇది కూడా చెప్పింది",
+    "qBooked": "కస్టమర్ బుక్ చేశారు",
+    "qNotBooked": "కస్టమర్ ఇంకా బుక్ చేయలేదు",
+    "qPractice": "ప్రాక్టీస్ కాల్. షాపు వ్యక్తిగా AI మాట్లాడింది."
   },
   "kn": {
     "incoming": "ಗ್ರಾಹಕರ ಪರವಾಗಿ AI ಸಹಾಯಕ ಕರೆ ಮಾಡುತ್ತಿದೆ",
@@ -102,7 +157,18 @@ export const SHOP_TEXT: Record<Lang, Record<'incoming' | 'answer' | 'decline' | 
     "waiting": "ನಿಮ್ಮ ಬೆಲೆಯನ್ನು ಕಳುಹಿಸಲಾಗಿದೆ. ದಯವಿಟ್ಟು ಗ್ರಾಹಕರು ಖಚಿತಪಡಿಸುವವರೆಗೆ ಕಾಯಿರಿ.",
     "booked": "ಗ್ರಾಹಕರು ಖಚಿತಪಡಿಸಿದ್ದಾರೆ. ದಯವಿಟ್ಟು ಒಪ್ಪಿದ ಸಮಯಕ್ಕೆ ಬನ್ನಿ.",
     "taken": "ಗ್ರಾಹಕರು ಈ ಬಾರಿ ಬೇರೆ ಅಂಗಡಿಯನ್ನು ಆಯ್ಕೆ ಮಾಡಿದ್ದಾರೆ. ಧನ್ಯವಾದಗಳು.",
-    "ended": "ಕರೆ ಮುಗಿದಿದೆ. ಧನ್ಯವಾದಗಳು."
+    "ended": "ಕರೆ ಮುಗಿದಿದೆ. ಧನ್ಯವಾದಗಳು.",
+    "qShare": "ಈ ರೇಟನ್ನು WhatsAppನಲ್ಲಿ ಕಳುಹಿಸಿ",
+    "qOpen": "ಬರೆದ ರೇಟ್ ತೆರೆಯಿರಿ",
+    "qTitle": "ಬರೆದ ರೇಟ್",
+    "qJob": "ಕೆಲಸ",
+    "qPrice": "ಬೆಲೆ",
+    "qTime": "ಸಮಯ",
+    "qDate": "ಒಪ್ಪಿದ ದಿನಾಂಕ",
+    "qExtra": "ಅಂಗಡಿಯವರು ಇದನ್ನೂ ಹೇಳಿದರು",
+    "qBooked": "ಗ್ರಾಹಕರು ಬುಕ್ ಮಾಡಿದ್ದಾರೆ",
+    "qNotBooked": "ಗ್ರಾಹಕರು ಇನ್ನೂ ಬುಕ್ ಮಾಡಿಲ್ಲ",
+    "qPractice": "ಅಭ್ಯಾಸ ಕರೆ. ಅಂಗಡಿಯವರ ಜಾಗದಲ್ಲಿ AI ಮಾತನಾಡಿತು."
   },
   "ml": {
     "incoming": "ഒരു കസ്റ്റമറുടെ പ്രതിനിധിയായി ഒരു AI അസിസ്റ്റന്റ് നിങ്ങളെ വിളിക്കുന്നു",
@@ -119,7 +185,18 @@ export const SHOP_TEXT: Record<Lang, Record<'incoming' | 'answer' | 'decline' | 
     "waiting": "നിങ്ങളുടെ വില അയച്ചിട്ടുണ്ട്. കസ്റ്റമർ സ്ഥിരീകരിക്കുന്നത് വരെ ദയവായി കാത്തിരിക്കുക.",
     "booked": "കസ്റ്റമർ സ്ഥിരീകരിച്ചു. സമ്മതിച്ച സമയത്ത് ദയവായി വരിക.",
     "taken": "ഇത്തവണ കസ്റ്റമർ മറ്റൊരു കട തിരഞ്ഞെടുത്തു. നന്ദി.",
-    "ended": "കോൾ അവസാനിച്ചു. നന്ദി."
+    "ended": "കോൾ അവസാനിച്ചു. നന്ദി.",
+    "qShare": "ഈ റേറ്റ് WhatsApp-ൽ അയക്കുക",
+    "qOpen": "എഴുതിയ റേറ്റ് തുറക്കുക",
+    "qTitle": "എഴുതിയ റേറ്റ്",
+    "qJob": "ജോലി",
+    "qPrice": "വില",
+    "qTime": "സമയം",
+    "qDate": "സമ്മതിച്ച തീയതി",
+    "qExtra": "കട ഇതും പറഞ്ഞു",
+    "qBooked": "കസ്റ്റമർ ബുക്ക് ചെയ്തു",
+    "qNotBooked": "കസ്റ്റമർ ഇതുവരെ ബുക്ക് ചെയ്തിട്ടില്ല",
+    "qPractice": "പരിശീലന കോൾ. കടക്കാരനായി സംസാരിച്ചത് AI ആണ്."
   },
   "mr": {
     "incoming": "ग्राहकाच्या वतीने AI असिस्टंटचा कॉल",
@@ -136,7 +213,18 @@ export const SHOP_TEXT: Record<Lang, Record<'incoming' | 'answer' | 'decline' | 
     "waiting": "तुमचा दर पाठवला आहे. कृपया ग्राहकाने होकार देईपर्यंत थांबा.",
     "booked": "ग्राहकाने होकार दिला आहे. कृपया ठरलेल्या वेळी या.",
     "taken": "ग्राहकाने यावेळी दुसऱ्या दुकानाची निवड केली. धन्यवाद.",
-    "ended": "फोन संपला आहे. धन्यवाद."
+    "ended": "फोन संपला आहे. धन्यवाद.",
+    "qShare": "हा रेट WhatsApp वर पाठवा",
+    "qOpen": "लिहिलेला रेट उघडा",
+    "qTitle": "लिहिलेला रेट",
+    "qJob": "काम",
+    "qPrice": "किंमत",
+    "qTime": "वेळ",
+    "qDate": "ठरल्याची तारीख",
+    "qExtra": "दुकानाने हेही सांगितले",
+    "qBooked": "ग्राहकाने बुक केले आहे",
+    "qNotBooked": "ग्राहकाने अजून बुक केलेले नाही",
+    "qPractice": "सरावाचा कॉल. दुकानदाराच्या जागी AI बोलले."
   },
   "gu": {
     "incoming": "ગ્રાહક તરફથી AI આસિસ્ટન્ટનો કૉલ",
@@ -153,7 +241,18 @@ export const SHOP_TEXT: Record<Lang, Record<'incoming' | 'answer' | 'decline' | 
     "waiting": "તમારો ભાવ મોકલી દીધો છે. કૃપા કરીને ગ્રાહક ખાતરી કરે તેની રાહ જુઓ.",
     "booked": "ગ્રાહકે ખાતરી કરી દીધી છે. મહેરબાની કરીને નક્કી કરેલા સમયે આવો.",
     "taken": "ગ્રાહકે આ વખતે બીજી દુકાન પસંદ કરી. તમારો આભાર.",
-    "ended": "ફોન પૂરો થઈ ગયો છે. તમારો આભાર."
+    "ended": "ફોન પૂરો થઈ ગયો છે. તમારો આભાર.",
+    "qShare": "આ ભાવ WhatsApp પર મોકલો",
+    "qOpen": "લખેલો ભાવ ખોલો",
+    "qTitle": "લખેલો ભાવ",
+    "qJob": "કામ",
+    "qPrice": "કિંમત",
+    "qTime": "સમય",
+    "qDate": "નક્કી થયાની તારીખ",
+    "qExtra": "દુકાને આ પણ કહ્યું",
+    "qBooked": "ગ્રાહકે બુક કર્યું છે",
+    "qNotBooked": "ગ્રાહકે હજી બુક કર્યું નથી",
+    "qPractice": "પ્રેક્ટિસ કૉલ. દુકાનદારની જગ્યાએ AI બોલ્યું."
   },
   "pa": {
     "incoming": "ਗਾਹਕ ਵੱਲੋਂ AI ਅਸਿਸਟੈਂਟ ਦੀ ਕਾਲ",
@@ -170,7 +269,18 @@ export const SHOP_TEXT: Record<Lang, Record<'incoming' | 'answer' | 'decline' | 
     "waiting": "ਤੁਹਾਡੀ ਕੀਮਤ ਭੇਜ ਦਿੱਤੀ ਗਈ ਹੈ। ਕਿਰਪਾ ਕਰਕੇ ਗਾਹਕ ਦੀ ਪੁਸ਼ਟੀ ਲਈ ਉਡੀਕ ਕਰੋ",
     "booked": "ਗਾਹਕ ਨੇ ਪੁਸ਼ਟੀ ਕਰ ਦਿੱਤੀ ਹੈ। ਕਿਰਪਾ ਕਰਕੇ ਤੈਅ ਸਮੇਂ 'ਤੇ ਆਓ",
     "taken": "ਗਾਹਕ ਨੇ ਇਸ ਵਾਰ ਕੋਈ ਹੋਰ ਦੁਕਾਨ ਚੁਣੀ ਹੈ। ਤੁਹਾਡਾ ਧੰਨਵਾਦ",
-    "ended": "ਕਾਲ ਖਤਮ ਹੋ ਗਈ ਹੈ। ਤੁਹਾਡਾ ਧੰਨਵਾਦ"
+    "ended": "ਕਾਲ ਖਤਮ ਹੋ ਗਈ ਹੈ। ਤੁਹਾਡਾ ਧੰਨਵਾਦ",
+    "qShare": "ਇਹ ਰੇਟ WhatsApp 'ਤੇ ਭੇਜੋ",
+    "qOpen": "ਲਿਖਿਆ ਰੇਟ ਖੋਲ੍ਹੋ",
+    "qTitle": "ਲਿਖਿਆ ਰੇਟ",
+    "qJob": "ਕੰਮ",
+    "qPrice": "ਕੀਮਤ",
+    "qTime": "ਸਮਾਂ",
+    "qDate": "ਤੈਅ ਹੋਣ ਦੀ ਤਾਰੀਖ",
+    "qExtra": "ਦੁਕਾਨ ਨੇ ਇਹ ਵੀ ਕਿਹਾ",
+    "qBooked": "ਗਾਹਕ ਨੇ ਬੁੱਕ ਕਰ ਲਿਆ ਹੈ",
+    "qNotBooked": "ਗਾਹਕ ਨੇ ਅਜੇ ਬੁੱਕ ਨਹੀਂ ਕੀਤਾ",
+    "qPractice": "ਅਭਿਆਸ ਕਾਲ। ਦੁਕਾਨਦਾਰ ਦੀ ਥਾਂ AI ਬੋਲਿਆ।"
   },
   "od": {
     "incoming": "ଗ୍ରାହକଙ୍କ ତରଫରୁ AI ଆସିଷ୍ଟାଣ୍ଟଙ୍କ କଲ୍",
@@ -187,6 +297,17 @@ export const SHOP_TEXT: Record<Lang, Record<'incoming' | 'answer' | 'decline' | 
     "waiting": "ଆପଣଙ୍କ ଦାମ୍ ପଠାଯାଇଛି। ଦୟାକରି ଗ୍ରାହକଙ୍କ ନିଶ୍ଚିତକୁ ଅପେକ୍ଷା କରନ୍ତୁ।",
     "booked": "ଗ୍ରାହକ ନିଶ୍ଚିତ କରିଛନ୍ତି। ଦୟାକରି ରାଜି ହୋଇଥିବା ସମୟରେ ଆସନ୍ତୁ।",
     "taken": "ଗ୍ରାହକ ଏଥର ଅନ୍ୟ ଦୋକାନ ବାଛିଲେ। ଧନ୍ୟବାଦ।",
-    "ended": "କଲ୍ ଶେଷ ହୋଇଛି। ଧନ୍ୟବାଦ।"
+    "ended": "କଲ୍ ଶେଷ ହୋଇଛି। ଧନ୍ୟବାଦ।",
+    "qShare": "ଏହି ରେଟ୍ WhatsApp ରେ ପଠାନ୍ତୁ",
+    "qOpen": "ଲେଖା ରେଟ୍ ଖୋଲନ୍ତୁ",
+    "qTitle": "ଲେଖା ରେଟ୍",
+    "qJob": "କାମ",
+    "qPrice": "ଦାମ୍",
+    "qTime": "ସମୟ",
+    "qDate": "ରାଜି ହେବା ତାରିଖ",
+    "qExtra": "ଦୋକାନୀ ଏହା ବି କହିଲେ",
+    "qBooked": "ଗ୍ରାହକ ବୁକ୍ କରିଛନ୍ତି",
+    "qNotBooked": "ଗ୍ରାହକ ଏପର୍ଯ୍ୟନ୍ତ ବୁକ୍ କରିନାହାନ୍ତି",
+    "qPractice": "ଅଭ୍ୟାସ କଲ୍। ଦୋକାନୀ ଜାଗାରେ AI କଥା ହେଲା।"
   }
 };

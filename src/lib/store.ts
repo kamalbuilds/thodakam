@@ -25,10 +25,16 @@ export type Call = {
   notes?: string[];
   /** How sure Prism was that the last reply was a real yes, 0 to 1. */
   sure?: number;
+  /** When the quote was agreed. "Tomorrow" means nothing on paper without it. */
+  agreedAt?: number;
+  /** The job, time and notes in the shop's language, translated once for the written quote. */
+  spoken?: { job: string; time: string; notes: string[] };
 };
 
 export type Message = { who: 'you' | 'agent'; text: string };
-export type Errand = { id: string; at?: number; said?: string; job: string; when: string; limit: number; callIds: string[]; bookedCallId: string | null };
+/** What the customer told us after the booked job. */
+export type Check = { came: boolean; paid: number | null; at: number };
+export type Errand = { id: string; at?: number; said?: string; job: string; when: string; limit: number; callIds: string[]; bookedCallId: string | null; kept?: Check };
 
 const MONTH = 60 * 60 * 24 * 30;
 const url = process.env.KV_REST_API_URL ?? process.env.UPSTASH_REDIS_REST_URL;
@@ -41,6 +47,8 @@ const g = globalThis as unknown as { __mem?: Map<string, unknown> };
 const mem = (g.__mem ??= new Map());
 
 export async function put(key: string, value: object): Promise<void> {
+  // The first save of a firm quote is the moment it was agreed.
+  if ('outcome' in value && value.outcome === 'quote') (value as Call).agreedAt ??= Date.now();
   if (redis) await redis.set(key, value, { ex: MONTH });
   else mem.set(key, structuredClone(value));
 }
