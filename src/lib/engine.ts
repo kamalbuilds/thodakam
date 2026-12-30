@@ -55,7 +55,10 @@ export async function openCall(call: Call, task: Task): Promise<Spoken> {
   call.status = 'live';
   return say(
     call,
-    await fixedLine(`Hello, I am an AI assistant calling for a customer. They need someone to ${task.job}, ${task.when}. How much will you charge?`, call),
+    await fixedLine(
+      `Hello, I am an AI assistant calling for a customer. They need someone to ${task.job}, ${task.when}. They want to book one shop for this. What is the earliest time you can come, and what will you charge?`,
+      call,
+    ),
   );
 }
 
@@ -64,7 +67,7 @@ async function readShop(call: Call, reply: string): Promise<Position> {
   const asked = call.turns.findLast((t) => t.who === 'caller')?.text ?? '';
   const [j, sure] = await Promise.all([
     chatJson(
-      `Phone call transcript:\n${said}\n\nGive the SHOP's position after its LAST message. Answer only JSON: {"price": total rupees the shop now asks or accepts, or null if unclear, "firm": true only for a definite yes to doing the job, not maybe or "we'll see", "time": the specific time the shop agreed to, written in English like "tomorrow 10 AM", or null, "refused": true only if the shop will not do this job at all or it is a wrong number}`,
+      `Phone call transcript:\n${said}\n\nGive the SHOP's position after its LAST message. Answer only JSON: {"price": total rupees the shop now asks or accepts, or null if unclear, "firm": true only for a definite yes to doing the job, not maybe or "we'll see", "time": the specific time the shop agreed to, written in English like "tomorrow 10 AM", or null, "hedged": true only if the SHOP's LAST message puts off committing, like maybe, we will see, will try, cannot say or call later; false for a clear yes, a clear no or a price it insists on, "refused": true only if the shop will not do this job at all or it is a wrong number}`,
     ),
     decide(
       `Caller: ${asked}\nShop: ${reply}`,
@@ -85,24 +88,25 @@ async function readShop(call: Call, reply: string): Promise<Position> {
     firm: j.firm === true && sure >= FIRM_AT,
     time: typeof j.time === 'string' && j.time.trim() ? j.time.trim().slice(0, 60) : null,
     refused: j.refused === true,
+    hedged: j.hedged === true,
   };
 }
 
-async function bargainLine(call: Call, task: Task, move: Extract<Move, { price: number; kind: 'offer' | 'pin' }>): Promise<Spoken> {
+async function bargainLine(call: Call, task: Task, move: Extract<Move, { price: number; kind: 'offer' | 'pin' }>, time: string | null): Promise<Spoken> {
   const lang = LANGUAGES[call.lang];
   const instruction =
     move.kind === 'offer'
-      ? `Bargain politely. Offer ${move.price} rupees and ask what time they can do it.`
+      ? `Bargain politely. Offer ${move.price} rupees and ask ${time ? 'if they can do it at that price' : 'what time they can do it'}.`
       : `Ask for a clear yes at ${move.price} rupees and an exact time.`;
   const messages: Message[] = [
     {
       role: 'system',
-      content: `You are an AI assistant on a phone call to a shop for a customer. Speak only everyday spoken ${lang.name} in its own script, one or two short sentences. Write prices as digits. Job: ${task.job}, ${task.when}. Say nothing about what the customer can afford. Use no price except the one in the instruction. If the shop asks something you do not know, say you will check with the customer. INSTRUCTION FOR THIS TURN: ${instruction}`,
+      content: `You are an AI assistant on a phone call to a shop for a customer. Speak only everyday spoken ${lang.name} in its own script, one or two short sentences. Write prices as digits. Job: ${task.job}, ${task.when}. The customer has agreed to nothing yet. Say nothing about what the customer said, agreed to, wants to pay or can afford. Use no price except the one in the instruction. If the shop asks something you do not know, say you will check with the customer. INSTRUCTION FOR THIS TURN: ${instruction}`,
     },
     { role: 'user', content: '(shop picks up)' },
     ...call.turns.map((t): Message => ({ role: t.who === 'caller' ? 'assistant' : 'user', content: t.text })),
   ];
-  const allowed = [move.price, ...call.bids.filter((b) => b.by === 'shop').map((b) => b.price), ...numbersIn(`${task.job} ${task.when}`)];
+  const allowed = [move.price, ...call.bids.filter((b) => b.by === 'shop').map((b) => b.price), ...numbersIn(`${task.job} ${task.when} ${time ?? ''}`)];
   for (let i = 0; i < 2; i++) {
     const text = await chat(messages, { temperature: 0.3 + i * 0.3 });
     if (lineIsSafe(text, allowed) && numbersIn(text).includes(move.price)) return voice(text, null, call);
@@ -117,10 +121,10 @@ async function bargainLine(call: Call, task: Task, move: Extract<Move, { price: 
 
 function closingLine(m: Extract<Move, { kind: 'close' }>): string {
   if (m.outcome === 'quote')
-    return `Thank you. I have noted ${m.price} rupees, ${m.time}. I will ask the customer now. Please wait for their confirmation before you come.`;
+    return `Thank you. I have noted ${m.price} rupees, ${m.time}. The customer has to confirm next, so please wait for that before you come.`;
   if (m.outcome === 'over_limit') return 'Thank you for telling me your price. I will let the customer know. Goodbye.';
   if (m.outcome === 'refused') return 'No problem, thank you for your time. Goodbye.';
-  return 'It is not confirmed yet. I will tell the customer. Thank you, goodbye.';
+  return 'No problem. It is not confirmed yet, and I will tell the customer that. Thank you for your time, goodbye.';
 }
 
 /** What else the shop told us. A note with a number nobody said is dropped. */
@@ -169,7 +173,7 @@ export async function hearShop(call: Call, task: Task, reply: string): Promise<S
   call.turns[call.turns.length - 1].en = en;
   if (pos.price !== null && call.bids.findLast((b) => b.by === 'shop')?.price !== pos.price) call.bids.push({ by: 'shop', price: pos.price });
 
-  let move = nextMove(task.limit, call.step, call.pins, pos);
+  let move = nextMove(task.limit, call.step, call.pins, pos, call.turns.filter((t) => t.who === 'shop').length === 1);
   if (move.kind !== 'close' && call.turns.length >= MAX_TURNS)
     move = { kind: 'close', outcome: 'not_firm', price: pos.price, time: null };
 
@@ -179,11 +183,16 @@ export async function hearShop(call: Call, task: Task, reply: string): Promise<S
     call.notes = notes;
     return say(call, line);
   }
+  if (move.kind === 'time') return say(call, await fixedLine('What is the earliest time you can come?', call));
   if (move.kind === 'offer') {
     call.step = move.step;
     call.bids.push({ by: 'us', price: move.price });
-  } else call.pins++;
-  return say(call, await bargainLine(call, task, move));
+  } else {
+    call.pins++;
+    // Pinning a dodging shop can name a price of ours for the first time.
+    if (!call.bids.some((b) => b.price === move.price)) call.bids.push({ by: 'us', price: move.price });
+  }
+  return say(call, await bargainLine(call, task, move, pos.time));
 }
 
 export async function confirmLine(call: Call): Promise<Spoken> {
@@ -191,9 +200,9 @@ export async function confirmLine(call: Call): Promise<Spoken> {
 }
 
 const PERSONAS = [
-  (limit: number) => `Ask ${round(limit * 1.25)} rupees first. You accept ${round(limit * 0.9)} or more if they bargain. When you agree, say a clear yes with the price and one exact time, and in the same sentence mention one useful thing about this job, such as a part that costs extra or a guarantee, without any number.`,
-  (limit: number) => `Your price is ${round(limit * 1.4)} rupees. You never go below ${round(limit * 1.2)}. You are busy but can give an exact time. Say once why your work costs more, without any number.`,
-  (limit: number) => `You are too polite to refuse. Never give a definite yes, never fix a time. Say you will see, maybe it will happen, call again tomorrow, roughly ${round(limit * 0.9)} or ${round(limit)}.`,
+  (limit: number) => `Ask ${round(limit * 1.25)} rupees first, and in your first answer also say one exact time you can come. You accept ${round(limit * 0.9)} or more if they bargain. When you agree, say a clear yes with the price and one exact time, and in the same sentence mention one useful thing about this job, such as a part that costs extra or a guarantee, without any number.`,
+  (limit: number) => `Your price is ${round(limit * 1.4)} rupees. You never go below ${round(limit * 1.2)}. You are busy but can give an exact time, and you say it with your price in your first answer. Say once why your work costs more, without any number.`,
+  (limit: number) => `You are too polite to refuse. Never give a definite yes, never fix a time. Say you will see, maybe it will happen, call again tomorrow, roughly ${round(limit * 0.9)} or ${round(limit)}, and name no other price.`,
 ];
 const round = (n: number) => Math.round(n / 10) * 10;
 
