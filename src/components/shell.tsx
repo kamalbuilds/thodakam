@@ -33,7 +33,7 @@ function Book() {
   return (
     <div className="cloth flex h-full flex-col overflow-y-auto px-4 pt-5 pr-7 pb-6 text-white">
       <Link href="/" className="px-2 font-hand text-[30px] leading-none font-bold">Thoda Kam</Link>
-      <p className="mt-1 px-2 text-sm">Calls shops. Gets it for less.</p>
+      <p className="mt-1 px-2 text-sm">Three shops. One price in writing.</p>
       <Link href="/" className="btn mt-5 bg-white text-ink hover:bg-copy-3"><Plus /> New errand</Link>
       <Link href="/results" aria-current={path === '/results' ? 'page' : undefined} className="side-link mt-3 flex min-h-11 items-center gap-2 font-semibold"><Chart /> Results</Link>
       <h2 className="mt-6 px-2 text-sm">Your errands</h2>

@@ -12,7 +12,10 @@ import { playLine, unlock } from './floor/sound';
 import { at, scaleOf } from './floor/stage';
 import { agreed, over, upper, useHistory } from './history';
 import { Phone } from './icons';
+import { Kept } from './kept';
+import { QuoteActions } from './quote-actions';
 import { rupees } from './slip';
+import { Tell } from './tell';
 
 const COUNT = ['No', 'One', 'Two', 'Three'];
 
@@ -157,7 +160,7 @@ export function Board({ id }: { id: string }) {
     return (
       <>
         {canBook && c !== best && bookButton(c, false)}
-        {/* PLACE 2 of 3: <QuoteActions call={c} errand={errand} /> */}
+        <QuoteActions call={c} errand={errand} />
       </>
     );
   };
@@ -177,8 +180,7 @@ export function Board({ id }: { id: string }) {
         {onHold.length > 0 && <button className="btn btn-main mt-4" onClick={() => dispatch(onHold, load)}>Carry on with the calls</button>}
         {best && canBook && <div className="mt-5">{bookButton(best, true)}</div>}
         {settled && !best && <Link href="/" className="btn btn-main mt-5">Try again with a new limit</Link>}
-        {/* PLACE 1 of 3: {settled && <Tell errandId={id} lang={errand.lang} />} */}
-        {/* PLACE 3 of 3: {booked && <Kept errand={errand} call={booked} onSaved={refresh} />} */}
+        {settled && <Tell errandId={id} lang={errand.lang} />}
 
         <section aria-label="Calls" className="bill-book" style={{ '--limit': at(errand.limit, scale), '--chars': scale.chars } as React.CSSProperties}>
           <p className="bill-head">{calls.some((c) => c.practice || lines[c.id]) ? 'Practice round. AI plays the shops.' : 'One line for each shop'}</p>
@@ -194,6 +196,13 @@ export function Board({ id }: { id: string }) {
         <Listen calls={calls} open={open} hrefOf={hrefOf} scale={scale} limit={errand.limit} lines={lines} heard={heard} onClose={close} onRetry={(c) => dispatch([c], load)}>
           {open && (open === best && canBook ? bookButton(open, true) : actions(open))}
         </Listen>
+
+        {booked && (
+          <section aria-labelledby="after" className="mt-8 max-w-xl">
+            <h2 id="after" className="mb-3 text-xl font-semibold">After the job</h2>
+            <Kept errand={errand} call={booked} onSaved={() => void refresh()} />
+          </section>
+        )}
 
         {(chat.length > 0 || asking) && (
           <ol className="mt-10 max-w-3xl space-y-4" aria-label="Your questions">
