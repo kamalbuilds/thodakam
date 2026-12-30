@@ -30,7 +30,7 @@ export function Track({ call, scale, limit }: { call: Call; scale: Scale; limit:
         {ask === null && call.status === 'live' && <span className="track-note track-none">No price yet</span>}
         {ask !== null && (
           <span className={`track-shop ${agreed(call) ? 'text-yes' : ''}`}>
-            <span className="track-note">{was ? <s key={was} className="struck font-hand text-lg no-underline">{rupees(was)}</s> : 'Shop asks'}</span>
+            <span className="track-note">{was ? <s key={was} className="struck font-hand text-lg no-underline">{rupees(was)}</s> : agreed(call) ? 'Agreed at' : 'Shop asks'}</span>
             {rupees(ask)}
           </span>
         )}

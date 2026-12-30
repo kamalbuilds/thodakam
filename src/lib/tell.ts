@@ -61,7 +61,7 @@ export function tellFacts(calls: Call[], bookedCallId: string | null): string[] 
     const dear = calls.filter((c) => c.outcome === 'over_limit' && c.price !== null).sort((a, b) => a.price! - b.price!)[0];
     return ['No shop agreed this time.', ...(dear ? [`The lowest price asked was ${dear.price} rupees, by ${dear.shop}.`] : [])];
   }
-  if (pick.id === bookedCallId) return [`You booked ${pick.shop}.`, `They will come ${time(pick)}. It will cost ${pick.price} rupees.`];
+  if (pick.id === bookedCallId) return [`You booked ${pick.shop}.`, `They agreed to come ${time(pick)}. It will cost ${pick.price} rupees.`];
   if (quotes.length === 1)
     return [`Only ${pick.shop} agreed.`, `They can come ${time(pick)}. It will cost ${pick.price} rupees.`];
   const timed = quotes.every((c) => momentOf(c) !== null);

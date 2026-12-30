@@ -211,7 +211,7 @@ export async function confirmLine(call: Call): Promise<Spoken> {
 
 const PERSONAS = [
   (limit: number) => `Ask ${round(limit * 1.25)} rupees first, and in your first answer also say one exact time you can come. You accept ${round(limit * 0.9)} or more if they bargain. When you agree, say a clear yes with the price and one exact time, and in the same sentence mention one useful thing about this job, such as a part that costs extra or a guarantee, without any number.`,
-  (limit: number) => `Your price is ${round(limit * 1.4)} rupees. You never go below ${round(limit * 1.2)}. You are busy but can give an exact time, and you say it with your price in your first answer. Once you have named a lower price, never go back up. Say once why your work costs more, without any number.`,
+  (limit: number) => `Your price is ${round(limit * 1.4)} rupees. You never go below ${round(limit * 1.2)}: if they offer less, say no and repeat ${round(limit * 1.2)}, however often they ask. You are busy but can give an exact time, and you say it with your price in your first answer. Once you have named a lower price, never go back up. Say once why your work costs more, without any number.`,
   (limit: number) => `You are too polite to refuse. Never give a definite yes, never fix a time. Say you will see, maybe it will happen, call again tomorrow, roughly ${round(limit * 0.9)} or ${round(limit)}, and name no other price.`,
 ];
 const round = (n: number) => Math.round(n / 10) * 10;
