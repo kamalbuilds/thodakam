@@ -39,6 +39,13 @@ export function unlockSpeaker() {
   void speaker.play().catch(() => {});
 }
 
+export function stopSpeaker() {
+  if (speaker) {
+    speaker.pause();
+    speaker.dispatchEvent(new Event('ended'));
+  }
+}
+
 /** Plays a base64 MP3 and resolves when it ends. */
 export function play(b64: string | null): Promise<void> {
   if (!b64) return Promise.resolve();

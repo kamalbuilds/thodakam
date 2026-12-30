@@ -32,6 +32,7 @@ test('one scale holds every price and the limit', () => {
   const calls = [call({ bids: [{ by: 'shop', price: 3000 }] }), call({ bids: [{ by: 'us', price: 500 }] })];
   const s = scaleOf(calls, 800);
   assert.equal(at(3000, s), 1);
+  assert.ok(at(2000, s) < 1);
   assert.equal(at(500, s), 0);
   assert.ok(at(800, s) > 0 && at(800, s) < 1);
   assert.equal(s.chars, 6);
