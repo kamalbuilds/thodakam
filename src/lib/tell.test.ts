@@ -33,7 +33,7 @@ test('a time that cannot be compared is never called first', () => {
 test('no quote is never turned into one, and a booking is reported', () => {
   const none = [call('A', { outcome: 'over_limit', price: 900, time: null }), call('B', { status: 'declined', outcome: null, price: null, time: null })];
   assert.deepEqual(tellFacts(none, null), ['No shop agreed this time.', 'The lowest price asked was 900 rupees, by A.']);
-  assert.deepEqual(tellFacts(two, 'Early'), ['You booked Early.', 'They will come today 6 PM. The price is 700 rupees.']);
+  assert.deepEqual(tellFacts(two, 'Early'), ['You booked Early.', 'They will come today 6 PM. It will cost 700 rupees.']);
 });
 
 test('a faithful translation is kept, native digits included', async () => {
@@ -60,6 +60,7 @@ test('a failed translation request is an error, not an answer', async () => {
 
 test('"rupees" is said in the customer\'s script', async () => {
   assert.doesNotMatch(await tellText(two, null, 'hi', async (en) => en), /rupees/);
+  assert.match(await tellText(two, null, 'hi', async (en) => en.replace(/(\d+) rupees/, 'Rs. $1')), /700 रुपये/);
 });
 
 test('a read-back may spell a count either way but never changes an amount', () => {

@@ -38,9 +38,9 @@ export function tellFacts(calls: Call[], bookedCallId: string | null): string[] 
     const dear = calls.filter((c) => c.outcome === 'over_limit' && c.price !== null).sort((a, b) => a.price! - b.price!)[0];
     return ['No shop agreed this time.', ...(dear ? [`The lowest price asked was ${dear.price} rupees, by ${dear.shop}.`] : [])];
   }
-  if (pick.id === bookedCallId) return [`You booked ${pick.shop}.`, `They will come ${pick.time}. The price is ${pick.price} rupees.`];
+  if (pick.id === bookedCallId) return [`You booked ${pick.shop}.`, `They will come ${pick.time}. It will cost ${pick.price} rupees.`];
   if (quotes.length === 1)
-    return [`Only ${pick.shop} agreed.`, `They can come ${pick.time}. The price is ${pick.price} rupees.`];
+    return [`Only ${pick.shop} agreed.`, `They can come ${pick.time}. It will cost ${pick.price} rupees.`];
   const timed = quotes.every((c) => whenMinutes(c.time) !== null);
   const first = timed ? [...quotes].sort((a, b) => whenMinutes(a.time)! - whenMinutes(b.time)! || a.price - b.price)[0] : null;
   if (first?.id === pick.id) return ['More than one shop agreed.', `${pick.shop} can come first, ${pick.time}, and is also the cheapest, at ${pick.price} rupees.`];
@@ -78,8 +78,8 @@ export async function tellText(calls: Call[], bookedCallId: string | null, lang:
   };
   const lines = await Promise.all(tellFacts(calls, bookedCallId).map(checked));
   const t = CUSTOMER_TEXT[lang];
-  // Mayura often leaves "rupees" in Latin letters inside an Indian sentence.
-  if (lines.every((l) => l !== null)) return lines.join(' ').replace(/\brupees\b/gi, t.rupees);
+  // Mayura often leaves "Rs." or "rupees" in Latin letters inside an Indian sentence.
+  if (lines.every((l) => l !== null)) return lines.join(' ').replace(/\bRs\.?\s?(\d[\d,]*)/g, `$1 ${t.rupees}`).replace(/\brupees\b/gi, t.rupees);
   const pick = pickOf(calls, bookedCallId);
   if (!pick) return t.noneAgreed;
   const time = await checked(pick.time);
