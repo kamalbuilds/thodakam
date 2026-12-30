@@ -1,5 +1,6 @@
 import { lineIsSafe, nextMove, numbersIn, type Move, type Position } from './bargain.ts';
-import { LANGUAGES } from './languages.ts';
+import { isLang, LANGUAGES, type Lang } from './languages.ts';
+import { sameNumbers } from './tell.ts';
 import { chat, chatJson, decide, speak, toEnglish, toSpoken, type Message } from './sarvam.ts';
 import type { Call, Errand, Message as Said } from './store.ts';
 
@@ -7,17 +8,27 @@ import type { Call, Errand, Message as Said } from './store.ts';
 const FIRM_AT = 0.8;
 const MAX_TURNS = 24;
 
-export type Draft = { job: string; when: string; limit: number | null };
+export type Draft = { job: string; when: string; limit: number | null; lang: Lang; jobRead: string; whenRead: string };
 
-export async function draftErrand(text: string): Promise<Draft> {
+/** `readIn` is the language to read the job back in; without it, the one the customer used. */
+export async function draftErrand(text: string, readIn?: Lang): Promise<Draft> {
+  const codes = Object.entries(LANGUAGES).map(([k, l]) => `"${k}" ${l.name}`).join(', ');
+  const read = readIn ? LANGUAGES[readIn].name : 'the language in "lang"';
   const j = await chatJson(
-    `A customer in India said what they want a local shop or tradesperson to do:\n"""${text}"""\n\nAnswer only JSON in English: {"job": a verb phrase for what the shop must do, with any useful detail, like "repair an AC that is not cooling" or "deliver two 20 litre water cans", "when": when they want it or "as soon as possible", "limit": the most they will pay in rupees as a number or null if not said}`,
+    `A customer in India said what they want a local shop or tradesperson to do:\n"""${text}"""\n\nAnswer only JSON: {"job": in English, a verb phrase for what the shop must do, with any useful detail, like "repair an AC that is not cooling" or "deliver two 20 litre water cans", "when": in English, when they want it or "as soon as possible", "limit": the most they will pay in rupees as a number or null if not said, "lang": the language of the customer's own words, one of ${codes}. An Indian language typed in English letters is still that language. Ignore the English phrase "Then they added this correction", "job_read": "job" said in everyday ${read}, in its own script, "when_read": "when" said the same way}`,
   );
   const limit = Number(j.limit);
+  const job = String(j.job ?? '').slice(0, 160);
+  const when = String(j.when ?? 'as soon as possible').slice(0, 80);
+  // A read-back that changes a number is not shown.
+  const readBack = (v: unknown, en: string) => (typeof v === 'string' && sameNumbers(v, en) ? v.trim().slice(0, 200) : '');
   return {
-    job: String(j.job ?? '').slice(0, 160),
-    when: String(j.when ?? 'as soon as possible').slice(0, 80),
+    job,
+    when,
     limit: Number.isFinite(limit) && limit > 0 ? Math.round(limit) : null,
+    lang: isLang(j.lang) ? j.lang : 'en',
+    jobRead: readBack(j.job_read, job),
+    whenRead: readBack(j.when_read, when),
   };
 }
 
