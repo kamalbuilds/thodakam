@@ -16,8 +16,8 @@ test('a translation that changes or drops a number is thrown away', () => {
 
 test('the haggle stays off the paper, real extra charges stay on', () => {
   const bids = [{ by: 'shop', price: 900 }, { by: 'us', price: 600 }, { by: 'shop', price: 720 }] as const;
-  const notes = ['The 600 rupees offer was too little', 'The quoted price is 720 rupees', 'Your offer was low', 'Visit charge 150 is extra', 'Compressor costs extra'];
-  assert.deepEqual(paperNotes(notes, [...bids]), ['Visit charge 150 is extra', 'Compressor costs extra']);
+  const notes = ['The 600 rupees offer was too little', 'The quoted price is 720 rupees', 'Your offer was low', 'Visit charge 150 is extra', 'Compressor costs extra', 'Gas refill is 600 extra', 'Could not go down to 600 rupees'];
+  assert.deepEqual(paperNotes(notes, [...bids]), ['Visit charge 150 is extra', 'Compressor costs extra', 'Gas refill is 600 extra']);
 });
 
 test('only a yes or no and whole rupees are accepted', () => {

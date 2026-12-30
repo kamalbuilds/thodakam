@@ -9,9 +9,11 @@ export function faithful(english: string, translated: string): string {
   return translated.trim() && figures(english) === figures(translated) ? translated.trim() : english;
 }
 
-/** A forwarded quote carries one price. Notes about the haggle itself stay off it. */
+const COSTS = /extra|separate|additional|charge|includ|exclud/i;
+
+/** A forwarded quote carries one price. Haggle remarks stay off it, anything about extra cost stays on. */
 export function paperNotes(notes: string[], bids: Bid[]): string[] {
-  return notes.filter((n) => !/\boffer/i.test(n) && !numbersIn(n).some((x) => bids.some((b) => b.price === x)));
+  return notes.filter((n) => !/\boffer/i.test(n) && (COSTS.test(n) || !numbersIn(n).some((x) => bids.some((b) => b.price === x))));
 }
 
 /** Null when the body is not an answer to "did they come, and what did you pay". */
