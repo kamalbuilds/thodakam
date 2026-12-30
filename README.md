@@ -1,10 +1,10 @@
 # Thoda Kam थोड़ा कम
 
-**Say it once. It calls the shops and haggles.**
+**Say it once. Three shops answer, and you get the price in writing.**
 
 **Live: [thodakam.vercel.app](https://thodakam.vercel.app)**
 
-Finding someone to fix the AC means calling three shops, explaining it three times and bargaining with each one. So people put it off. Thoda Kam makes those calls: you say what you need in any Indian language, an AI assistant talks to three shops in theirs, bargains, and brings back firm quotes. You pick one and it confirms the booking.
+Getting a geyser fixed, a blood test at home or two cans of water means asking three shops, explaining it three times, and hoping the price at the door is the price you heard. So people put it off. Thoda Kam has those conversations: you say what you need in your language, an AI assistant asks three shops in theirs when they can come and what they charge, bargains fairly, and brings back firm quotes in writing. You pick one, it confirms the booking, and after the job it records whether the price held.
 
 Built for the Sarvam Year-End Hackathon, track: **Stop Procrastinating**.
 
@@ -12,12 +12,13 @@ Built for the Sarvam Year-End Hackathon, track: **Stop Procrastinating**.
 
 ## Try it
 
-1. Say or type what you have been putting off, or tap one of the three examples. Correct it by chatting: "make it 900 at most".
+1. Pick your language, then say or type what you need, or tap one of the three examples. It reads the job back in your language. Correct it by chatting: "make it 900 at most".
 2. Tap **Yes, call these shops**, then **Hear a practice round**. AI plays three shopkeepers, each in a different language, and the slips fill in live.
 3. See who agreed, for how much, when they can come and what else they said, such as what costs extra.
 4. Open any shop to read the whole conversation in English and in the shop's own script.
-5. Ask about the calls: "who can come earliest?"
-6. Book a shop. **Results** keeps every call: who agreed, who did not and why, and who is coming when.
+5. Tap **Hear what happened** for a spoken summary in your language, or ask: "who can come earliest?"
+6. Open the **written quote**: shop, job, price, time and the date it was agreed, in the shop's language and English, ready to forward on WhatsApp.
+7. Book a shop. After the job, say whether they came and what you paid. **Results** keeps the count of shops that kept their price, and "Same again" or a calendar reminder starts the next one.
 
 To play the shopkeeper yourself, copy a call link, open it on a phone and answer. The screen and the voice are in the shop's language. For a real errand, send each link to a shop on WhatsApp.
 
@@ -36,9 +37,11 @@ To play the shopkeeper yourself, copy a call link, open it on a phone and answer
 
 **The price is never up to the model.** [`src/lib/bargain.ts`](src/lib/bargain.ts) chooses every offer and only hands the model the one it may say now. A line that mentions a budget or any other figure is thrown away before it is spoken. The customer's limit stays on the server and is absent from the shop's page.
 
+**The slot comes first and the offer is fair.** The first question asks when the shop can come. There are at most two offers, and the first is never below 90% of the customer's limit.
+
 **It always says it is an AI**, in the first sentence of every call.
 
-Works in 11 languages: Hindi, Bengali, Tamil, Telugu, Kannada, Malayalam, Marathi, Gujarati, Punjabi, Odia and English.
+Both sides work in 11 languages: Hindi, Bengali, Tamil, Telugu, Kannada, Malayalam, Marathi, Gujarati, Punjabi, Odia and English.
 
 ## Run it
 
